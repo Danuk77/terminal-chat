@@ -1,7 +1,13 @@
-use tokio::{
-    io::BufReader,
-    net::{TcpListener, TcpStream},
-};
+use futures::StreamExt;
+use prost::Message;
+use tokio::net::{TcpListener, TcpStream};
+use tokio_util::codec::{FramedRead, LengthDelimitedCodec};
+
+pub mod schemas {
+    include!(concat!(env!("OUT_DIR"), "/schemas.rs"));
+}
+
+use schemas::Msg;
 
 #[tokio::main]
 async fn main() {
@@ -22,5 +28,12 @@ async fn main() {
 }
 
 async fn handle_connection(stream: TcpStream) {
-    let mut reader = BufReader::new(stream);
+    let mut reader = FramedRead::new(stream, LengthDelimitedCodec::new());
+    while let Some(Ok(encoded_message)) = reader.next().await {
+        let message = Msg::decode(encoded_message);
+        match message {
+            Ok(message) => println!("{:#?}", message.content),
+            Err(error) => eprintln!("{:#?}", error),
+        }
+    }
 }
