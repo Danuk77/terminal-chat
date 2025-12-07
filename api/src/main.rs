@@ -1,3 +1,26 @@
-fn main() {
-    println!("Hello, world!");
+use tokio::{
+    io::BufReader,
+    net::{TcpListener, TcpStream},
+};
+
+#[tokio::main]
+async fn main() {
+    let listener = TcpListener::bind("0.0.0.0:3456").await.expect(
+        "The specified port number is already used. Please specify a different port number",
+    );
+
+    loop {
+        let (stream, _) = listener
+            .accept()
+            .await
+            .expect("Cannot receive any messages from the port.");
+
+        tokio::spawn(async move {
+            handle_connection(stream).await;
+        });
+    }
+}
+
+async fn handle_connection(stream: TcpStream) {
+    let mut reader = BufReader::new(stream);
 }
