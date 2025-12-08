@@ -22,6 +22,7 @@ async fn main() {
             .expect("Cannot receive any messages from the port.");
 
         tokio::spawn(async move {
+            println!("New connection created");
             handle_connection(stream).await;
         });
     }
