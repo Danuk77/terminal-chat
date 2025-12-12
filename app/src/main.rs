@@ -26,8 +26,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let mut app = App::new();
     let (sender, receiver) = mpsc::channel();
+    let mut app = App::new();
     let io_thread = thread::spawn(move || {
         let _ = poll_events(sender);
     });

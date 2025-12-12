@@ -1,33 +1,35 @@
 use ratatui::{
     Frame,
-    crossterm::event::KeyEvent,
+    crossterm::event::{KeyCode, KeyEvent},
     layout::Rect,
-    widgets::{Block, Borders, Paragraph},
+    style::{Color, Style},
+    widgets::{Block, Borders},
 };
 
-use crate::{app::App, panes::ControllablePane};
+use crate::app::App;
+use crate::panes::Pane;
 
-struct ChatPane {
-    app: Box<App>
+pub fn render(frame: &mut Frame, app: &App, area: Rect) {
+    let mut border_color = Color::White;
+    if let true = matches!(app.selected_pane, Pane::CHAT){
+        border_color = Color::Green;
+    }
+
+    frame.render_widget(
+        Block::new()
+            .borders(Borders::ALL)
+            .border_type(ratatui::widgets::BorderType::Rounded)
+            .border_style(Style::default().fg(border_color))
+            .title("Chat"),
+        area,
+    );
 }
 
-impl ChatPane {
-    pub fn new(app: Box<App>) -> ChatPane {
-        ChatPane { app }
+pub fn handle_events(event: KeyEvent, app: &mut App) {
+    match event.code {
+        KeyCode::Char('h') => {
+            app.selected_pane = Pane::USERS;
+        }
+        _ => {}
     }
-}
-
-impl ControllablePane for ChatPane {
-    fn render(frame: &mut Frame, area: Rect) {
-        frame.render_widget(
-            Paragraph::new("chat").block(
-                Block::new()
-                    .borders(Borders::ALL)
-                    .border_type(ratatui::widgets::BorderType::Rounded)
-                    .title("Chat"),
-            ),
-            area,
-        );
-    }
-    fn handle_events(event: KeyEvent) {}
 }
