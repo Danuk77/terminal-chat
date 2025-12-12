@@ -1,5 +1,5 @@
 use ratatui::Terminal;
-use ratatui::backend::{CrosstermBackend};
+use ratatui::backend::CrosstermBackend;
 use ratatui::crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal;
@@ -9,14 +9,17 @@ use std::sync::mpsc;
 use std::thread;
 
 mod app;
+mod client;
 mod event_handler;
 mod panes;
 mod ui;
 
 use crate::app::{App, run_app};
-use crate::event_handler::{poll_events};
+use crate::client::Client;
+use crate::event_handler::poll_events;
 
-fn main() -> Result<(), Box<dyn Error>> {
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn Error>> {
     terminal::enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(stdout, terminal::EnterAlternateScreen, EnableMouseCapture)?;
@@ -25,9 +28,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let (sender, receiver) = mpsc::channel();
     let mut app = App::new();
+    let client = Client::new("0.0.0.0:3456".to_string()).await;
     let io_thread = thread::spawn(move || {
         let _ = poll_events(sender);
     });
+
     run_app(&mut terminal, &mut app, receiver)?;
     io_thread.join().expect("Cannot safely stop io thread");
     terminal::disable_raw_mode()?;
@@ -39,4 +44,3 @@ fn main() -> Result<(), Box<dyn Error>> {
     terminal.show_cursor()?;
     Ok(())
 }
-
