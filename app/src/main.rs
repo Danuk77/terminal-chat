@@ -1,50 +1,73 @@
-use futures::SinkExt;
-use prost::Message;
-use std::io::{self, BufRead};
+use ratatui::Terminal;
+use ratatui::backend::{Backend, CrosstermBackend};
+use ratatui::crossterm::event::{
+    self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent,
+};
+use ratatui::crossterm::execute;
+use ratatui::crossterm::terminal;
+use std::error::Error;
+use std::io;
+use std::sync::mpsc;
 use std::thread;
-use tokio::net::TcpStream;
-use tokio::sync::mpsc::{self, Receiver};
-use tokio_util::codec::{FramedWrite, LengthDelimitedCodec};
 
-pub mod schemas {
-    include!(concat!(env!("OUT_DIR"), "/schemas.rs"));
-}
+mod app;
+mod event_handler;
+mod panes;
+mod ui;
 
-use schemas::Msg;
+use crate::app::App;
+use crate::event_handler::handle_events;
+use crate::ui::render_ui;
 
-#[tokio::main]
-async fn main() {
-    let stream = TcpStream::connect("0.0.0.0:3456")
-        .await
-        .expect("Cannot connect to tcp stream");
-    let (sender, receiver) = mpsc::channel::<String>(16);
+fn main() -> Result<(), Box<dyn Error>> {
+    terminal::enable_raw_mode()?;
+    let mut stdout = io::stdout();
+    execute!(stdout, terminal::EnterAlternateScreen, EnableMouseCapture)?;
+    let backend = CrosstermBackend::new(stdout);
+    let mut terminal = Terminal::new(backend)?;
+
+    let mut app = App::new();
+    let (sender, receiver) = mpsc::channel();
     let io_thread = thread::spawn(move || {
-        read_user_input(sender);
+        let _ = poll_events(sender);
     });
-    process_user_input(stream, receiver).await;
+    run_app(&mut terminal, &mut app, receiver)?;
     io_thread.join().expect("Cannot safely stop io thread");
+    terminal::disable_raw_mode()?;
+    execute!(
+        terminal.backend_mut(),
+        terminal::LeaveAlternateScreen,
+        DisableMouseCapture
+    )?;
+    terminal.show_cursor()?;
+    Ok(())
 }
 
-fn read_user_input(sender: mpsc::Sender<String>) {
-    let stdin = io::stdin();
-    let handle = stdin.lock();
-    for line in handle.lines(){
-        let line = line.expect("Encountered error whilst reading user input");
-        sender.blocking_send(line.trim().to_string()).unwrap();
+fn run_app<B: Backend>(
+    terminal: &mut Terminal<B>,
+    app: &mut App,
+    mut events_queue: mpsc::Receiver<KeyEvent>,
+) -> Result<(), String> {
+    loop {
+        terminal
+            .draw(|frame| render_ui(frame, app))
+            .map_err(|e| e.to_string())?;
+
+        // NOTE: True denotes an exit event
+        if let Ok(true) = handle_events(&mut events_queue, app) {
+            return Ok(());
+        }
     }
 }
 
-async fn process_user_input(stream: TcpStream, mut receiver: Receiver<String>) {
-    let mut writer = FramedWrite::new(stream, LengthDelimitedCodec::new());
-    while let Some(message) = receiver.recv().await {
-        let message_to_transmit = Msg {
-            sender_id: 1,
-            receiver_id: 2,
-            content: message,
-        };
-        writer
-            .send(message_to_transmit.encode_to_vec().into())
-            .await
-            .expect("Failed to send the message");
+fn poll_events(sender: mpsc::Sender<KeyEvent>) -> Result<(), Box<dyn std::error::Error>> {
+    while let Event::Key(key) = event::read()? {
+        if key.kind == event::KeyEventKind::Press {
+            sender.send(key)?;
+            if key.code == KeyCode::Char('q') || key.code == KeyCode::Char('Q') {
+                break;
+            }
+        }
     }
+    Ok(())
 }
