@@ -5,7 +5,10 @@ use std::sync::mpsc;
 use crate::app::App;
 use crate::panes;
 
-pub fn handle_events(events_queue: &mut mpsc::Receiver<KeyEvent>, app: &mut App) -> Result<bool, String> {
+pub fn handle_events(
+    events_queue: &mut mpsc::Receiver<KeyEvent>,
+    app: &mut App,
+) -> Result<bool, String> {
     match events_queue.try_recv() {
         Ok(event) => handle_event(event, app),
         Err(mpsc::TryRecvError::Empty) => Ok(false),
@@ -15,7 +18,7 @@ pub fn handle_events(events_queue: &mut mpsc::Receiver<KeyEvent>, app: &mut App)
 
 fn handle_event(event: KeyEvent, app: &mut App) -> Result<bool, String> {
     if event.code == KeyCode::Char('q') || event.code == KeyCode::Char('Q') {
-        return Ok(true)         
+        return Ok(true);
     }
 
     match app.selected_pane {
@@ -25,7 +28,9 @@ fn handle_event(event: KeyEvent, app: &mut App) -> Result<bool, String> {
         Pane::USERS => {
             panes::users::handle_events(event, app);
         }
-        Pane::SETTINGS => {}
+        Pane::SETTINGS => {
+            panes::settings::handle_events(event, app);
+        }
     }
     Ok(false)
 }

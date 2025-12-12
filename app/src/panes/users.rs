@@ -30,6 +30,9 @@ pub fn handle_events(event: KeyEvent, app: &mut App) {
         KeyCode::Char('l') => {
             app.selected_pane = Pane::CHAT;
         }
+        KeyCode::Char('j') => {
+            app.selected_pane = Pane::SETTINGS;
+        }
         _ => {}
     }
 }
