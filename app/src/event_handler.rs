@@ -1,9 +1,21 @@
 use crate::panes::Pane;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent};
 use std::sync::mpsc;
 
 use crate::app::App;
 use crate::panes;
+
+pub fn poll_events(sender: mpsc::Sender<KeyEvent>) -> Result<(), Box<dyn std::error::Error>> {
+    while let Event::Key(key) = event::read()? {
+        if key.kind == event::KeyEventKind::Press {
+            sender.send(key)?;
+            if key.code == KeyCode::Char('q') || key.code == KeyCode::Char('Q') {
+                break;
+            }
+        }
+    }
+    Ok(())
+}
 
 pub fn handle_events(
     events_queue: &mut mpsc::Receiver<KeyEvent>,
