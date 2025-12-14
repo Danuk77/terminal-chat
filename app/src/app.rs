@@ -1,18 +1,37 @@
 use std::sync::mpsc;
 
 use ratatui::{Terminal, crossterm::event::KeyEvent, prelude::Backend};
+use tui_textarea::TextArea;
 
 use crate::{event_handler::handle_events, panes::Pane, ui::render_ui};
 
-pub struct App {
+pub struct App<'a> {
     pub selected_pane: Pane,
+    insert_mode: bool,
+    pub new_message_buffer: String,
+    pub text_area: TextArea<'a>
 }
 
-impl App {
-    pub fn new() -> App {
+impl<'a> App<'a> {
+    pub fn new() -> App<'a> {
         App {
             selected_pane: Pane::USERS,
+            insert_mode: false,
+            new_message_buffer: "".to_string(),
+            text_area: TextArea::default()
         }
+    }
+    pub fn toggle_insert_mode(&mut self) {
+        self.insert_mode = !self.insert_mode;
+        self.new_message_buffer = "".to_string()
+    }
+
+    pub fn get_insert_mode(self: &Self) -> bool {
+        self.insert_mode
+    }
+
+    pub fn update_new_message_buffer(self: &mut Self, new_message: String) {
+        self.new_message_buffer = new_message;
     }
 }
 

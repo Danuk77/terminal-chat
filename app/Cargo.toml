@@ -10,6 +10,7 @@ prost-types = "0.14"
 tokio-util = { version = "0.7.17", features = ["codec"] }
 futures = "0.3.31"
 ratatui = "0.29.0"
+tui-textarea = "0.7.0"
 
 [build-dependencies]
 prost-build = "0.14.1"

@@ -9,6 +9,7 @@ pub fn poll_events(sender: mpsc::Sender<KeyEvent>) -> Result<(), Box<dyn std::er
     while let Event::Key(key) = event::read()? {
         if key.kind == event::KeyEventKind::Press {
             sender.send(key)?;
+            // TODO: This should not break when in insert mode
             if key.code == KeyCode::Char('q') || key.code == KeyCode::Char('Q') {
                 break;
             }

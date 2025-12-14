@@ -6,7 +6,7 @@ use ratatui::{
 use crate::app::App;
 use crate::panes;
 
-pub fn render_ui(frame: &mut Frame, app: &App) {
+pub fn render_ui(frame: &mut Frame, app: &mut App) {
     let config_and_chat = Layout::default()
         .direction(ratatui::layout::Direction::Horizontal)
         .constraints([Constraint::Ratio(1, 5), Constraint::Ratio(5, 1)])
