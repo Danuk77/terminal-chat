@@ -30,7 +30,7 @@ impl<'a> App<'a> {
         self.insert_mode
     }
 
-    pub fn update_new_message_buffer(self: &mut Self, new_message: String) {
+    pub fn send_new_message(self: &mut Self, new_message: String) {
         self.new_message_buffer = new_message;
     }
 }

@@ -62,14 +62,12 @@ pub fn handle_events(event: KeyEvent, app: &mut App) {
             }
 
             if event.code == KeyCode::Enter {
-                app.update_new_message_buffer(app.text_area.lines().join(" "));
+                app.send_new_message(app.text_area.lines().join(" "));
                 app.toggle_insert_mode();
                 return;
             }
 
             app.text_area.input(event);
-            // TODO: Populate the insert buffer with the characters
-            //app.update_new_message_buffer();
         }
 
         false => match event.code {

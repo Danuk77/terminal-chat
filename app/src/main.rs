@@ -5,7 +5,8 @@ use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal;
 use std::error::Error;
 use std::io;
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 use std::thread;
 
 mod app;
@@ -29,11 +30,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let (sender, receiver) = mpsc::channel();
     let mut app = App::new();
     let client = Client::new("0.0.0.0:3456".to_string()).await;
+    let should_ui_thread_close = Arc::new(AtomicBool::new(false));
+    let should_ui_thread_close_clone = should_ui_thread_close.clone();
     let io_thread = thread::spawn(move || {
-        let _ = poll_events(sender);
+        let _ = poll_events(sender, should_ui_thread_close_clone.clone());
     });
 
     run_app(&mut terminal, &mut app, receiver)?;
+    should_ui_thread_close.store(true, Ordering::Relaxed);
     io_thread.join().expect("Cannot safely stop io thread");
     terminal::disable_raw_mode()?;
     execute!(

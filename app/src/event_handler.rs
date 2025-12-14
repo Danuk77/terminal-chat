@@ -1,17 +1,22 @@
 use crate::panes::Pane;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent};
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
+use std::time::Duration;
 
 use crate::app::App;
 use crate::panes;
 
-pub fn poll_events(sender: mpsc::Sender<KeyEvent>) -> Result<(), Box<dyn std::error::Error>> {
-    while let Event::Key(key) = event::read()? {
-        if key.kind == event::KeyEventKind::Press {
-            sender.send(key)?;
-            // TODO: This should not break when in insert mode
-            if key.code == KeyCode::Char('q') || key.code == KeyCode::Char('Q') {
-                break;
+pub fn poll_events(
+    sender: mpsc::Sender<KeyEvent>,
+    should_shutdown: Arc<AtomicBool>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    while !should_shutdown.load(Ordering::Relaxed) {
+        if event::poll(Duration::from_millis(100))? {
+            if let Event::Key(key) = event::read()? {
+                if key.kind == event::KeyEventKind::Press {
+                    sender.send(key)?;
+                }
             }
         }
     }
@@ -30,7 +35,7 @@ pub fn handle_events(
 }
 
 fn handle_event(event: KeyEvent, app: &mut App) -> Result<bool, String> {
-    if event.code == KeyCode::Char('q') || event.code == KeyCode::Char('Q') {
+    if !app.get_insert_mode() && event.code == KeyCode::Char('q') {
         return Ok(true);
     }
 
