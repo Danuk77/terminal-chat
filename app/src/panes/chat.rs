@@ -5,8 +5,11 @@ use ratatui::{
     crossterm::event::{KeyCode, KeyEvent},
     layout::{Constraint, Layout, Rect},
     style::{Color, Style},
-    widgets::{Block, Borders},
+    widgets::{Block, Borders, List, ListItem},
 };
+
+const INSERT_BOX_X_PERCENTAGE: u16 = 50;
+const INSERT_BOX_Y_PERCENTAGE: u16 = 10;
 
 pub fn render(frame: &mut Frame, app: &mut App, area: Rect) {
     let mut border_color = Color::White;
@@ -14,14 +17,21 @@ pub fn render(frame: &mut Frame, app: &mut App, area: Rect) {
         border_color = Color::Green;
     }
 
-    frame.render_widget(
+    let messages_to_render: Vec<ListItem> = app
+        .messages
+        .iter()
+        .map(|message| ListItem::from(message.to_string()))
+        .collect();
+
+    let chat = List::new(messages_to_render).block(
         Block::new()
             .borders(Borders::ALL)
             .border_type(ratatui::widgets::BorderType::Rounded)
             .border_style(Style::default().fg(border_color))
             .title("Chat"),
-        area,
     );
+
+    frame.render_widget(chat, area);
 
     if app.get_insert_mode() {
         render_insert_message_box(app, area, frame);
@@ -30,23 +40,23 @@ pub fn render(frame: &mut Frame, app: &mut App, area: Rect) {
 
 fn render_insert_message_box(app: &mut App, area: Rect, frame: &mut Frame) {
     let insert_box_vertical_layout = Layout::vertical([
-        Constraint::Percentage((100 - 30) / 2),
-        Constraint::Percentage(30),
-        Constraint::Percentage((100 - 30) / 2),
+        Constraint::Percentage((100 - INSERT_BOX_Y_PERCENTAGE) / 2),
+        Constraint::Percentage(INSERT_BOX_Y_PERCENTAGE),
+        Constraint::Percentage((100 - INSERT_BOX_Y_PERCENTAGE) / 2),
     ])
     .split(area);
 
     let insert_box_layout = Layout::horizontal([
-        Constraint::Percentage((100 - 30) / 2),
-        Constraint::Percentage(30),
-        Constraint::Percentage((100 - 30) / 2),
+        Constraint::Percentage((100 - INSERT_BOX_X_PERCENTAGE) / 2),
+        Constraint::Percentage(INSERT_BOX_X_PERCENTAGE),
+        Constraint::Percentage((100 - INSERT_BOX_X_PERCENTAGE) / 2),
     ])
     .split(insert_box_vertical_layout[1])[1];
 
     let _ = &app.text_area.set_block(
         Block::new()
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(Color::Red))
+            .border_style(Style::default().fg(Color::Blue))
             .title("Enter new message"),
     );
 
@@ -62,7 +72,7 @@ pub fn handle_events(event: KeyEvent, app: &mut App) {
             }
 
             if event.code == KeyCode::Enter {
-                app.send_new_message(app.text_area.lines().join(" "));
+                app.send_new_message();
                 app.toggle_insert_mode();
                 return;
             }
