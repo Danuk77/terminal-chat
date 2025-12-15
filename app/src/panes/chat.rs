@@ -46,7 +46,11 @@ fn format_message(message: Msg, app: &App) -> ListItem<'static> {
         sender_name = "you".to_string();
     }
 
-    ListItem::from(format!("{}: {}", sender_name, message.content)).style(text_color)
+    ListItem::from(format!(
+        "{} ({}): {}",
+        sender_name, message.timestamp, message.content
+    ))
+    .style(text_color)
 }
 
 fn render_insert_message_box(app: &mut App, area: Rect, frame: &mut Frame) {

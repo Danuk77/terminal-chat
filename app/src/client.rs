@@ -14,6 +14,8 @@ impl Client {
         let connection = TcpStream::connect(connection_address)
             .await
             .expect("Cannot connect to tcp stream");
+        // TODO: Send message containing the authentication information to let the server know who
+        // you are
         Client {
             writer: FramedWrite::new(connection, LengthDelimitedCodec::new())
         }

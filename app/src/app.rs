@@ -6,6 +6,7 @@ use tui_textarea::TextArea;
 use crate::{
     client::Client, event_handler::handle_events, panes::Pane, schemas::Msg, ui::render_ui,
 };
+use chrono;
 
 pub struct App<'a> {
     pub selected_pane: Pane,
@@ -51,6 +52,7 @@ impl<'a> App<'a> {
             sender_id: 1,
             receiver_id: 2,
             content: new_message,
+            timestamp: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
         };
         self.messages.push(parsed_new_message.clone());
         self.client.send_message(parsed_new_message).await;
