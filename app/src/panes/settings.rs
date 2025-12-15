@@ -25,7 +25,7 @@ pub fn render(frame: &mut Frame, app: &App, area: Rect) {
     );
 }
 
-pub fn handle_events(event: KeyEvent, app: &mut App) {
+pub async fn handle_events(event: KeyEvent, app: &mut App<'_>) {
     match event.code {
         KeyCode::Char('l') => {
             app.selected_pane = Pane::CHAT;

@@ -23,31 +23,31 @@ pub fn poll_events(
     Ok(())
 }
 
-pub fn handle_events(
+pub async fn handle_events(
     events_queue: &mut mpsc::Receiver<KeyEvent>,
-    app: &mut App,
+    app: &mut App<'_>,
 ) -> Result<bool, String> {
     match events_queue.try_recv() {
-        Ok(event) => handle_event(event, app),
+        Ok(event) => handle_event(event, app).await,
         Err(mpsc::TryRecvError::Empty) => Ok(false),
         Err(mpsc::TryRecvError::Disconnected) => Err("Queue disconnected".to_string()),
     }
 }
 
-fn handle_event(event: KeyEvent, app: &mut App) -> Result<bool, String> {
+async fn handle_event(event: KeyEvent, app: &mut App<'_>) -> Result<bool, String> {
     if !app.get_insert_mode() && event.code == KeyCode::Char('q') {
         return Ok(true);
     }
 
     match app.selected_pane {
         Pane::CHAT => {
-            panes::chat::handle_events(event, app);
+            panes::chat::handle_events(event, app).await;
         }
         Pane::USERS => {
-            panes::users::handle_events(event, app);
+            panes::users::handle_events(event, app).await;
         }
         Pane::SETTINGS => {
-            panes::settings::handle_events(event, app);
+            panes::settings::handle_events(event, app).await;
         }
     }
     Ok(false)

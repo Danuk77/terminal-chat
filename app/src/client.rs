@@ -1,15 +1,28 @@
+use futures::SinkExt;
+use prost::Message;
 use tokio::net::TcpStream;
+use tokio_util::codec::{FramedWrite, LengthDelimitedCodec};
+
+use crate::schemas::Msg;
 
 pub struct Client {
-    connection: TcpStream,
+    pub writer: FramedWrite<TcpStream, LengthDelimitedCodec>,
 }
 
 impl Client {
     pub async fn new(connection_address: String) -> Client {
+        let connection = TcpStream::connect(connection_address)
+            .await
+            .expect("Cannot connect to tcp stream");
         Client {
-            connection: TcpStream::connect(connection_address)
-                .await
-                .expect("Cannot connect to tcp stream"),
+            writer: FramedWrite::new(connection, LengthDelimitedCodec::new())
         }
+    }
+
+    pub async fn send_message(self: &mut Self, message: Msg) {
+        self.writer
+            .send(message.encode_to_vec().into())
+            .await
+            .expect("Failed to send the message");
     }
 }

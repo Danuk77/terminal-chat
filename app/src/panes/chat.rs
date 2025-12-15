@@ -1,5 +1,5 @@
-use crate::app::App;
 use crate::panes::Pane;
+use crate::{app::App, schemas::Msg};
 use ratatui::{
     Frame,
     crossterm::event::{KeyCode, KeyEvent},
@@ -20,7 +20,7 @@ pub fn render(frame: &mut Frame, app: &mut App, area: Rect) {
     let messages_to_render: Vec<ListItem> = app
         .messages
         .iter()
-        .map(|message| ListItem::from(message.to_string()))
+        .map(|message| format_message(message.clone(), &app))
         .collect();
 
     let chat = List::new(messages_to_render).block(
@@ -36,6 +36,15 @@ pub fn render(frame: &mut Frame, app: &mut App, area: Rect) {
     if app.get_insert_mode() {
         render_insert_message_box(app, area, frame);
     }
+}
+
+fn format_message(message: Msg, app: &App) -> ListItem<'static> {
+    let mut text_color = Color::Magenta;
+    if app.get_user_id() == message.sender_id {
+        text_color = Color::Cyan;
+    }
+
+    ListItem::from(format!("{}: {}", message.sender_id, message.content)).style(text_color)
 }
 
 fn render_insert_message_box(app: &mut App, area: Rect, frame: &mut Frame) {
@@ -63,7 +72,7 @@ fn render_insert_message_box(app: &mut App, area: Rect, frame: &mut Frame) {
     frame.render_widget(&app.text_area, insert_box_layout);
 }
 
-pub fn handle_events(event: KeyEvent, app: &mut App) {
+pub async fn handle_events(event: KeyEvent, app: &mut App<'_>) {
     match app.get_insert_mode() {
         true => {
             if event.code == KeyCode::Esc {
@@ -72,7 +81,7 @@ pub fn handle_events(event: KeyEvent, app: &mut App) {
             }
 
             if event.code == KeyCode::Enter {
-                app.send_new_message();
+                app.send_new_message().await;
                 app.toggle_insert_mode();
                 return;
             }
