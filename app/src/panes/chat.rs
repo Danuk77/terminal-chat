@@ -40,11 +40,13 @@ pub fn render(frame: &mut Frame, app: &mut App, area: Rect) {
 
 fn format_message(message: Msg, app: &App) -> ListItem<'static> {
     let mut text_color = Color::Magenta;
+    let mut sender_name = message.sender_id.to_string();
     if app.get_user_id() == message.sender_id {
         text_color = Color::Cyan;
+        sender_name = "you".to_string();
     }
 
-    ListItem::from(format!("{}: {}", message.sender_id, message.content)).style(text_color)
+    ListItem::from(format!("{}: {}", sender_name, message.content)).style(text_color)
 }
 
 fn render_insert_message_box(app: &mut App, area: Rect, frame: &mut Frame) {
