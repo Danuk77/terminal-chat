@@ -31,7 +31,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let mut terminal = Terminal::new(backend)?;
 
     let (sender, receiver) = mpsc::channel();
-    let client = Client::new("0.0.0.0:3456".to_string()).await;
+    let client = Client::new("0.0.0.0:3456".to_string()).await?;
     let mut app = App::new(client);
     let should_ui_thread_close = Arc::new(AtomicBool::new(false));
     let should_ui_thread_close_clone = should_ui_thread_close.clone();

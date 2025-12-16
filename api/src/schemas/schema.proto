@@ -6,4 +6,14 @@ message msg {
   uint32 sender_id = 1;
   uint32 receiver_id = 2;
   string content = 3;
+  string timestamp = 4;
+}
+
+message identity {
+  uint32 user_id = 1;
+  string user_name = 2;
+}
+
+message identity_acknowledgement {
+  bool is_acknowledged = 1;
 }

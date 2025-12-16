@@ -9,6 +9,8 @@ prost = "0.14"
 prost-types = "0.14"
 tokio-util = { version = "0.7.17", features = ["codec"] }
 futures = "0.3.31"
+dashmap = "6.1.0"
+anyhow = "1.0.100"
 
 [build-dependencies]
 prost-build = "0.14.1"
