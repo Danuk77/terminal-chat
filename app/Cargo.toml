@@ -14,6 +14,9 @@ tui-textarea = "0.7.0"
 chrono = "0.4.42"
 anyhow = "1.0.100"
 dashmap = "6.1.0"
+rusqlite = "0.37.0"
+r2d2_sqlite = "0.31.0"
+r2d2 = "0.8.10"
 
 [build-dependencies]
 prost-build = "0.14.1"
