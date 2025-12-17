@@ -91,13 +91,19 @@ async fn handle_connection(
     global_message_tx: mpsc::Sender<Msg>,
     mut local_message_receiver: mpsc::Receiver<Msg>,
 ) -> Result<()> {
-    tokio::select! {
-        Some(encoded_message) = reader.next() => {
-            let decoded_new_message = Msg::decode(encoded_message?).context("Could not decode new message")?;
-            global_message_tx.send(decoded_new_message).await.context("Could not send message to global message channel")?;
-        }
-        Some(new_message) = local_message_receiver.recv() => {
-            let _ = writer.send(new_message.encode_to_vec().into()).await;
+    loop {
+        tokio::select! {
+            Some(encoded_message) = reader.next() => {
+                let msg = Msg::decode(encoded_message?)
+                    .context("Could not decode new message")?;
+                println!("{:?}", msg.content);
+                global_message_tx.send(msg).await
+                    .context("Could not send message to global message channel")?;
+            }
+            Some(new_message) = local_message_receiver.recv() => {
+                writer.send(new_message.encode_to_vec().into()).await?;
+            }
+            else => break,
         }
     }
 

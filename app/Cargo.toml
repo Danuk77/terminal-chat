@@ -12,6 +12,8 @@ futures = "0.3.31"
 ratatui = "0.29.0"
 tui-textarea = "0.7.0"
 chrono = "0.4.42"
+anyhow = "1.0.100"
+dashmap = "6.1.0"
 
 [build-dependencies]
 prost-build = "0.14.1"

@@ -18,7 +18,7 @@ pub fn render(frame: &mut Frame, app: &mut App, area: Rect) {
     }
 
     let messages_to_render: Vec<ListItem> = app
-        .messages
+        .get_messages_for_user(1)
         .iter()
         .map(|message| format_message(message.clone(), &app))
         .collect();
@@ -87,7 +87,9 @@ pub async fn handle_events(event: KeyEvent, app: &mut App<'_>) {
             }
 
             if event.code == KeyCode::Enter {
-                app.send_new_message().await;
+                if let Err(error) = app.send_new_message().await {
+                    eprintln!("{:?}", error);
+                }
                 app.toggle_insert_mode();
                 return;
             }
