@@ -4,6 +4,7 @@ use std::sync::mpsc;
 use anyhow::{Context, Result};
 use ratatui::{Terminal, crossterm::event::KeyEvent, prelude::Backend, style::Style};
 use tui_textarea::TextArea;
+use uuid;
 
 use crate::message_store::MessageStore;
 use crate::{
@@ -51,20 +52,21 @@ impl<'a> App<'a> {
         self.insert_mode
     }
 
-    pub fn get_messages_for_user(&self, user_id: u32) -> Vec<Msg> {
-        self.messages.get_messages_for_user(user_id)
+    pub fn get_messages_for_user(&self, user_id: u32) -> Result<Vec<Msg>> {
+        Ok(self.messages.get_messages_for_user(user_id)?)
     }
 
     pub async fn send_new_message(self: &mut Self) -> Result<()> {
         let new_message = self.text_area.lines().join(" ");
         let parsed_new_message = Msg {
+            message_id: uuid::Uuid::new_v4().to_string(),
             sender_id: 1,
             receiver_id: 1,
             content: new_message,
             timestamp: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
         };
         self.messages
-            .insert_new_message(parsed_new_message.receiver_id, parsed_new_message.clone());
+            .insert_new_message(parsed_new_message.clone())?;
         self.client
             .send_message(parsed_new_message)
             .await

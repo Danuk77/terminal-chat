@@ -45,8 +45,7 @@ impl Client {
         tokio::spawn(async move {
             while let Some(Ok(new_message)) = reader.next().await {
                 if let Ok(decoded_new_message) = Msg::decode(new_message) {
-                    message_store
-                        .insert_new_message(decoded_new_message.receiver_id, decoded_new_message);
+                    let _ = message_store.insert_new_message(decoded_new_message);
                 }
             }
         });

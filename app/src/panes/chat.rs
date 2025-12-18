@@ -17,8 +17,10 @@ pub fn render(frame: &mut Frame, app: &mut App, area: Rect) {
         border_color = Color::Green;
     }
 
-    let messages_to_render: Vec<ListItem> = app
-        .get_messages_for_user(1)
+    // TODO: We need to render saying failed to load messages
+    let messages_with_user = app.get_messages_for_user(1).unwrap_or([].to_vec());
+
+    let messages_to_render: Vec<ListItem> = messages_with_user
         .iter()
         .map(|message| format_message(message.clone(), &app))
         .collect();

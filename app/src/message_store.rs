@@ -1,46 +1,83 @@
-extern crate r2d2;
-extern crate r2d2_sqlite;
-extern crate rusqlite;
-
-use std::sync::Arc;
-
-use dashmap::DashMap;
+use anyhow::{Context, Result};
 use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
+use rusqlite::{Connection, params};
 
 use crate::schemas::Msg;
 
+mod embedded {
+    use refinery::embed_migrations;
+    embed_migrations!("db/migrations");
+}
+
 #[derive(Clone)]
 pub struct MessageStore {
-    store: Pool<SqliteConnectionManager>,
+    pub store: Pool<SqliteConnectionManager>,
 }
 
 impl MessageStore {
-    // TODO: Run the migrations
     pub fn new() -> MessageStore {
-        let connection_manager = SqliteConnectionManager::file("db/db.db");
-        let connection_pool = r2d2::Pool::new(connection_manager)
-            .expect("Could not create a database connection pool");
-
+        MessageStore::run_migrations().unwrap();
+        let connection_pool = MessageStore::create_connection_pool();
         MessageStore {
             store: connection_pool,
         }
     }
 
-    // TODO: Fix
-    pub fn insert_new_message(&self, user_id: u32, new_message: Msg) {
-        //self.store
-        //    .entry(user_id)
-        //    .or_insert_with(Vec::new)
-        //    .push(new_message)
+    fn run_migrations() -> Result<()> {
+        let mut connection = Connection::open("db/db.db")?;
+        embedded::migrations::runner().run(&mut connection)?;
+        Ok(())
     }
 
-    // TODO: Fix
-    pub fn get_messages_for_user(&self, user_id: u32) -> Vec<Msg> {
-        [].to_vec()
-        //self.store
-        //    .get(&user_id)
-        //    .map(|m| m.clone())
-        //    .unwrap_or_default()
+    fn create_connection_pool() -> Pool<SqliteConnectionManager> {
+        let connection_manager = SqliteConnectionManager::file("db/db.db");
+        r2d2::Pool::new(connection_manager).expect("Could not create a database connection pool")
+    }
+
+    pub fn insert_new_message(&self, new_message: Msg) -> Result<()> {
+        let connection = self
+            .store
+            .get()
+            .context("Could not get connection from connection pool")?;
+
+        connection.execute(
+            "INSERT INTO messages 
+            (message_id, sender_id, receiver_id, content, timestamp) 
+            VALUES (?, ?, ?, ?, ?)",
+            params![
+                &new_message.message_id,
+                &new_message.sender_id,
+                &new_message.receiver_id,
+                &new_message.content,
+                &new_message.timestamp,
+            ],
+        )?;
+
+        Ok(())
+    }
+
+    pub fn get_messages_for_user(&self, user_id: u32) -> Result<Vec<Msg>> {
+        let connection = self
+            .store
+            .get()
+            .context("Could not get connection from connection pool")?;
+
+        let mut statement =
+            connection.prepare("SELECT * FROM messages where sender_id=? or receiver_id=?")?;
+        // NOTE: This is a monstrosity
+        let messages = statement
+            .query_map(params![user_id, user_id], |message| {
+                Ok(Msg {
+                    message_id: message.get(0)?,
+                    sender_id: message.get(1)?,
+                    receiver_id: message.get(2)?,
+                    content: message.get(3)?,
+                    timestamp: message.get(4)?,
+                })
+            })?
+            .collect::<Result<Vec<Msg>, rusqlite::Error>>()?;
+
+        Ok(messages)
     }
 }
