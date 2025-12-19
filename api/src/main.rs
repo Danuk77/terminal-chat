@@ -1,7 +1,4 @@
-use std::{sync::Arc, u32};
-
 use anyhow::{Context, Ok, Result};
-use dashmap::DashMap;
 use futures::{SinkExt, StreamExt};
 use prost::Message;
 use sqlx::postgres::PgPoolOptions;
@@ -25,7 +22,7 @@ mod repositories;
 use crate::schemas::IdentityAcknowledgement;
 use crate::{global_message_handler::handle_global_message_channel, migrations::CONNECTION_STRING};
 use crate::{
-    repositories::{MessagesRepository, UsersRepository},
+    repositories::{MessageRepository, UserRepository},
     schemas::Identity,
 };
 use connected_clients_store::ConnectedClientsStore;
@@ -45,8 +42,8 @@ async fn main() {
         .await
         .unwrap();
 
-    let users_reposiroty = UsersRepository::new(connection_pool.clone());
-    let messages_repository = MessagesRepository::new(connection_pool.clone());
+    let user_repository = UserRepository::new(connection_pool.clone());
+    let messages_repository = MessageRepository::new(connection_pool.clone());
     let connected_clients_store = ConnectedClientsStore::new();
 
     let (global_messages_tx, global_messages_rx) = mpsc::channel::<Msg>(100);
@@ -62,8 +59,14 @@ async fn main() {
     });
 
     let connected_clients_store_clone = connected_clients_store.clone();
+    let message_repository_clone = messages_repository.clone();
     tokio::spawn(async move {
-        handle_global_message_channel(global_messages_rx, connected_clients_store_clone).await;
+        handle_global_message_channel(
+            global_messages_rx,
+            connected_clients_store_clone,
+            message_repository_clone,
+        )
+        .await;
     });
 
     loop {

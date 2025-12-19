@@ -18,7 +18,7 @@ pub struct App<'a> {
     pub text_area: TextArea<'a>,
     pub messages: MessageStore,
     pub client: Client,
-    user_id: u32,
+    user_id: i32,
 }
 
 impl<'a> App<'a> {
@@ -40,7 +40,7 @@ impl<'a> App<'a> {
         })
     }
 
-    pub fn get_user_id(self: &Self) -> u32 {
+    pub fn get_user_id(self: &Self) -> i32 {
         self.user_id
     }
 
@@ -52,7 +52,7 @@ impl<'a> App<'a> {
         self.insert_mode
     }
 
-    pub fn get_messages_for_user(&self, user_id: u32) -> Result<Vec<Msg>> {
+    pub fn get_messages_for_user(&self, user_id: i32) -> Result<Vec<Msg>> {
         Ok(self.messages.get_messages_for_user(user_id)?)
     }
 

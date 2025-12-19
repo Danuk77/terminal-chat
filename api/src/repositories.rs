@@ -1,5 +1,5 @@
 mod users;
 mod messages;
 
-pub use users::UsersRepository;
-pub use messages:: MessagesRepository;
+pub use users::UserRepository;
+pub use messages:: MessageRepository;
