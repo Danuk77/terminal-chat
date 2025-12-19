@@ -4,6 +4,7 @@ use anyhow::{Context, Ok, Result};
 use dashmap::DashMap;
 use futures::{SinkExt, StreamExt};
 use prost::Message;
+use sqlx::postgres::PgPoolOptions;
 use tokio::{
     net::{
         TcpListener,
@@ -13,14 +14,22 @@ use tokio::{
 };
 use tokio_util::codec::{FramedRead, FramedWrite, LengthDelimitedCodec};
 
-pub mod schemas {
+mod schemas {
     include!(concat!(env!("OUT_DIR"), "/schemas.rs"));
 }
-pub mod global_message_handler;
+mod connected_clients_store;
+mod global_message_handler;
+mod migrations;
+mod repositories;
 
-use crate::global_message_handler::handle_global_message_channel;
-use crate::schemas::Identity;
 use crate::schemas::IdentityAcknowledgement;
+use crate::{global_message_handler::handle_global_message_channel, migrations::CONNECTION_STRING};
+use crate::{
+    repositories::{MessagesRepository, UsersRepository},
+    schemas::Identity,
+};
+use connected_clients_store::ConnectedClientsStore;
+use migrations::run_migrations;
 use schemas::Msg;
 
 #[tokio::main]
@@ -28,20 +37,33 @@ async fn main() {
     let listener = TcpListener::bind("0.0.0.0:3456").await.expect(
         "The specified port number is already used. Please specify a different port number",
     );
-    let connected_clients: Arc<DashMap<u32, Sender<Msg>>> = Arc::new(DashMap::new());
+
+    run_migrations().await.unwrap();
+    let connection_pool = PgPoolOptions::new()
+        .max_connections(10)
+        .connect(CONNECTION_STRING)
+        .await
+        .unwrap();
+
+    let users_reposiroty = UsersRepository::new(connection_pool.clone());
+    let messages_repository = MessagesRepository::new(connection_pool.clone());
+    let connected_clients_store = ConnectedClientsStore::new();
+
     let (global_messages_tx, global_messages_rx) = mpsc::channel::<Msg>(100);
     let (identity_tx, mut identity_rx) = mpsc::channel::<(Identity, Sender<Msg>)>(32);
 
-    let connected_clients_clone = connected_clients.clone();
+    let connected_clients_store_clone = connected_clients_store.clone();
     tokio::spawn(async move {
         while let Some((identity, sender)) = identity_rx.recv().await {
-            connected_clients_clone.insert(identity.user_id, sender);
+            connected_clients_store_clone
+                .add_new_client(identity.user_id, sender)
+                .unwrap_or_else(|error| eprintln!("{:?}", error));
         }
     });
 
-    let connected_clients_clone = connected_clients.clone();
+    let connected_clients_store_clone = connected_clients_store.clone();
     tokio::spawn(async move {
-        handle_global_message_channel(global_messages_rx, connected_clients_clone).await;
+        handle_global_message_channel(global_messages_rx, connected_clients_store_clone).await;
     });
 
     loop {
@@ -81,6 +103,8 @@ async fn main() {
             {
                 eprintln!("{:?}", error);
             }
+
+            // TODO: Update the connected clients by removing the disconnected user
         });
     }
 }
