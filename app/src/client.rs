@@ -5,8 +5,9 @@ use tokio::net::{TcpStream, tcp::OwnedWriteHalf};
 use tokio_util::codec::{FramedRead, FramedWrite, LengthDelimitedCodec};
 
 use crate::{
+    auth::{Identity, IdentityAcknowledgement},
     message_store::MessageStore,
-    schemas::{Identity, IdentityAcknowledgement, Msg},
+    messages::Msg,
 };
 
 pub struct Client {

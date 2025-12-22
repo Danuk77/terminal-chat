@@ -1,7 +1,7 @@
 use tokio::sync::mpsc::Receiver;
 
 use crate::{
-    connected_clients_store::ConnectedClientsStore, repositories::MessageRepository, schemas::Msg,
+    connected_clients_store::ConnectedClientsStore, messages::Msg, repositories::MessageRepository,
 };
 
 // TODO: Add docstrings

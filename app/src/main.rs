@@ -9,9 +9,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread;
 
-pub mod schemas {
-    include!(concat!(env!("OUT_DIR"), "/schemas.rs"));
+mod messages {
+    include!(concat!(env!("OUT_DIR"), "/message.rs"));
 }
+mod auth {
+    include!(concat!(env!("OUT_DIR"), "/auth.rs"));
+}
+
 mod app;
 mod client;
 mod event_handler;

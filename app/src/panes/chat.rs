@@ -1,5 +1,5 @@
 use crate::panes::Pane;
-use crate::{app::App, schemas::Msg};
+use crate::{app::App, messages::Msg};
 use ratatui::{
     Frame,
     crossterm::event::{KeyCode, KeyEvent},

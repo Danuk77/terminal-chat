@@ -1,13 +1,8 @@
 syntax = "proto3";
 
-package schemas;
+package auth;
 
-message msg {
-  string message_id = 1;
-  int32 sender_id = 2;
-  int32 receiver_id = 3;
-  string content = 4;
-  string timestamp = 5;
+message identity_request{
 }
 
 message identity {

@@ -1,7 +1,7 @@
 use anyhow::Result;
 use sqlx::{Pool, Postgres};
 
-use crate::schemas::Msg;
+use crate::messages::Msg;
 
 #[derive(Clone)]
 pub struct MessageRepository {

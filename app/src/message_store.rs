@@ -3,7 +3,7 @@ use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::{Connection, params};
 
-use crate::schemas::Msg;
+use crate::messages::Msg;
 
 mod embedded {
     use refinery::embed_migrations;

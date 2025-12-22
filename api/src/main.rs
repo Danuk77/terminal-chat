@@ -11,23 +11,23 @@ use tokio::{
 };
 use tokio_util::codec::{FramedRead, FramedWrite, LengthDelimitedCodec};
 
-mod schemas {
-    include!(concat!(env!("OUT_DIR"), "/schemas.rs"));
+mod messages {
+    include!(concat!(env!("OUT_DIR"), "/message.rs"));
+}
+mod auth {
+    include!(concat!(env!("OUT_DIR"), "/auth.rs"));
 }
 mod connected_clients_store;
 mod global_message_handler;
 mod migrations;
 mod repositories;
 
-use crate::schemas::IdentityAcknowledgement;
+use crate::auth::{Identity, IdentityAcknowledgement};
+use crate::repositories::{MessageRepository, UserRepository};
 use crate::{global_message_handler::handle_global_message_channel, migrations::CONNECTION_STRING};
-use crate::{
-    repositories::{MessageRepository, UserRepository},
-    schemas::Identity,
-};
 use connected_clients_store::ConnectedClientsStore;
 use migrations::run_migrations;
-use schemas::Msg;
+use messages::Msg;
 
 #[tokio::main]
 async fn main() {

@@ -1,7 +1,7 @@
 use anyhow::Result;
 use sqlx::{Pool, Postgres};
 
-use crate::schemas::Identity;
+use crate::auth::Identity;
 
 pub struct UserRepository {
     connection_pool: Pool<Postgres>,

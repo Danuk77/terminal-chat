@@ -8,7 +8,7 @@ use uuid;
 
 use crate::message_store::MessageStore;
 use crate::{
-    client::Client, event_handler::handle_events, panes::Pane, schemas::Msg, ui::render_ui,
+    client::Client, event_handler::handle_events, messages::Msg, panes::Pane, ui::render_ui,
 };
 use chrono;
 

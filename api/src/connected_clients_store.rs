@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use anyhow::{Result, anyhow};
-use dashmap::{DashMap, Map, mapref::one::Ref};
+use dashmap::{DashMap, mapref::one::Ref};
 use tokio::sync::mpsc::Sender;
 
-use crate::schemas::Msg;
+use crate::messages::Msg;
 
 #[derive(Clone)]
 pub struct ConnectedClientsStore {

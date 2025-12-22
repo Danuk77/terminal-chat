@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package user_details;
+
+message user_details_requet{
+  int32 user_id = 1;
+}
+
+message identity {
+  int32 user_id = 1;
+  string user_name = 2;
+}
+
+message identity_request_error{
+  int32 error_code = 1;
+  string error_message = 2;
+}
