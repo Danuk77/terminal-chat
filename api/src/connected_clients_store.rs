@@ -8,7 +8,7 @@ use crate::messages::Msg;
 
 #[derive(Clone)]
 pub struct ConnectedClientsStore {
-    clients: Arc<DashMap<i32, Sender<Msg>>>,
+    clients: Arc<DashMap<String, Sender<Msg>>>,
 }
 
 impl ConnectedClientsStore {
@@ -18,7 +18,7 @@ impl ConnectedClientsStore {
         }
     }
 
-    pub fn add_new_client(&self, user_id: i32, sender_channel: Sender<Msg>) -> Result<()> {
+    pub fn add_new_client(&self, user_id: String, sender_channel: Sender<Msg>) -> Result<()> {
         if self.clients.contains_key(&user_id) {
             return Err(anyhow!("The user is already connected to the server"));
         }
@@ -26,7 +26,7 @@ impl ConnectedClientsStore {
         Ok(())
     }
 
-    pub fn remove_client(&self, user_id: i32) {
+    pub fn remove_client(&self, user_id: String) {
         if let None = self.clients.remove(&user_id) {
             println!(
                 "Attempt to remove connected user {:?} failed. They are not connected to the server",
@@ -37,8 +37,8 @@ impl ConnectedClientsStore {
 
     pub fn get_message_queue_for_connected_client(
         &self,
-        user_id: &i32,
-    ) -> Option<Ref<'_, i32, Sender<Msg>>> {
-        self.clients.get(&user_id)
+        user_id: &String,
+    ) -> Option<Ref<'_, String, Sender<Msg>>> {
+        self.clients.get(user_id)
     }
 }

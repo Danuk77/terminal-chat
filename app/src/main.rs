@@ -17,17 +17,20 @@ mod auth {
 }
 
 mod app;
+mod authentication;
 mod client;
 mod event_handler;
-mod panes;
-mod ui;
 mod message_store;
+mod panes;
+mod parser;
+mod ui;
 
 use crate::app::App;
 use crate::event_handler::poll_events;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
+    let mut app = App::new().await?;
     terminal::enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(stdout, terminal::EnterAlternateScreen, EnableMouseCapture)?;
@@ -41,7 +44,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
         let _ = poll_events(sender, should_ui_thread_close_clone.clone());
     });
 
-    let mut app = App::new().await?;
     app.run(&mut terminal, receiver).await?;
 
     should_ui_thread_close.store(true, Ordering::Relaxed);

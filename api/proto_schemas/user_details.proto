@@ -3,11 +3,11 @@ syntax = "proto3";
 package user_details;
 
 message user_details_requet{
-  int32 user_id = 1;
+  string user_id = 1;
 }
 
 message identity {
-  int32 user_id = 1;
+  string user_id = 1;
   string user_name = 2;
 }
 

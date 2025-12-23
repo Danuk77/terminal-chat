@@ -57,7 +57,7 @@ impl MessageStore {
         Ok(())
     }
 
-    pub fn get_messages_for_user(&self, user_id: i32) -> Result<Vec<Msg>> {
+    pub fn get_messages_for_user(&self, user_id: String) -> Result<Vec<Msg>> {
         let connection = self
             .store
             .get()

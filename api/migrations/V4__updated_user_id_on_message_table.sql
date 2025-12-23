@@ -1,0 +1,5 @@
+ALTER TABLE messages
+ALTER COLUMN sender_id TYPE TEXT;
+
+ALTER TABLE messages
+ALTER COLUMN receiver_id TYPE TEXT;

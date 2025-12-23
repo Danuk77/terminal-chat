@@ -19,6 +19,10 @@ r2d2_sqlite = "0.31.0"
 r2d2 = "0.8.10"
 refinery = {version = "0.9.0", features=["rusqlite"]}
 uuid = "1.19.0"
+clap = { version = "4.5.53", features = ["derive"] }
+reqwest = {version = "0.12.26", features= ["json"]}
+serde = { version = "1.0.228", features = ["derive"] }
+jsonwebtoken = { version = "10", features = ["aws_lc_rs"] }
 
 [build-dependencies]
 prost-build = "0.14.1"

@@ -2,14 +2,10 @@ syntax = "proto3";
 
 package auth;
 
-message identity_request{
+message access_token {
+  string token = 1; 
 }
 
-message identity {
-  int32 user_id = 1;
-  string user_name = 2;
-}
-
-message identity_acknowledgement {
-  bool is_acknowledged = 1;
+message authentication_status {
+  bool status = 1;
 }

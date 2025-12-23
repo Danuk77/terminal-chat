@@ -1,4 +1,4 @@
-use anyhow::{Context, Ok, Result};
+use anyhow::{Context, Result};
 use futures::{SinkExt, StreamExt};
 use prost::Message;
 use sqlx::postgres::PgPoolOptions;
@@ -7,7 +7,7 @@ use tokio::{
         TcpListener,
         tcp::{OwnedReadHalf, OwnedWriteHalf},
     },
-    sync::mpsc::{self, Sender},
+    sync::mpsc,
 };
 use tokio_util::codec::{FramedRead, FramedWrite, LengthDelimitedCodec};
 
@@ -17,17 +17,21 @@ mod messages {
 mod auth {
     include!(concat!(env!("OUT_DIR"), "/auth.rs"));
 }
+mod user_details {
+    include!(concat!(env!("OUT_DIR"), "/user_details.rs"));
+}
+mod authentication;
 mod connected_clients_store;
 mod global_message_handler;
 mod migrations;
 mod repositories;
 
-use crate::auth::{Identity, IdentityAcknowledgement};
 use crate::repositories::{MessageRepository, UserRepository};
 use crate::{global_message_handler::handle_global_message_channel, migrations::CONNECTION_STRING};
+use authentication::client_authentication::authenticate_client;
 use connected_clients_store::ConnectedClientsStore;
-use migrations::run_migrations;
 use messages::Msg;
+use migrations::run_migrations;
 
 #[tokio::main]
 async fn main() {
@@ -47,16 +51,6 @@ async fn main() {
     let connected_clients_store = ConnectedClientsStore::new();
 
     let (global_messages_tx, global_messages_rx) = mpsc::channel::<Msg>(100);
-    let (identity_tx, mut identity_rx) = mpsc::channel::<(Identity, Sender<Msg>)>(32);
-
-    let connected_clients_store_clone = connected_clients_store.clone();
-    tokio::spawn(async move {
-        while let Some((identity, sender)) = identity_rx.recv().await {
-            connected_clients_store_clone
-                .add_new_client(identity.user_id, sender)
-                .unwrap_or_else(|error| eprintln!("{:?}", error));
-        }
-    });
 
     let connected_clients_store_clone = connected_clients_store.clone();
     let message_repository_clone = messages_repository.clone();
@@ -70,12 +64,12 @@ async fn main() {
     });
 
     loop {
+        let connected_clients_store_clone = connected_clients_store.clone();
         let (stream, _) = listener
             .accept()
             .await
             .expect("Cannot receive any messages from the port.");
         let (local_message_sender, local_message_receiver) = mpsc::channel(32);
-        let identity_tx_clone = identity_tx.clone();
         let global_messages_tx_clone = global_messages_tx.clone();
 
         tokio::spawn(async move {
@@ -84,17 +78,20 @@ async fn main() {
             let mut reader = FramedRead::new(read, LengthDelimitedCodec::new());
             let mut writer = FramedWrite::new(write, LengthDelimitedCodec::new());
 
-            if let Err(authentication_error) = authenticate_client(
-                &mut reader,
-                &mut writer,
-                identity_tx_clone,
-                local_message_sender,
-            )
-            .await
-            {
-                eprintln!("{:?}", authentication_error);
-                return;
+            let user = match authenticate_client(&mut reader, &mut writer).await {
+                Ok(authenticated_user) => authenticated_user,
+                Err(error) => {
+                    eprintln!("{:?}", error);
+                    return;
+                }
             };
+
+            if let Err(error) = connected_clients_store_clone
+                .add_new_client(user.user_id.clone(), local_message_sender)
+            {
+                eprintln!("{:?}", error);
+                return;
+            }
 
             if let Err(error) = handle_connection(
                 &mut reader,
@@ -107,7 +104,7 @@ async fn main() {
                 eprintln!("{:?}", error);
             }
 
-            // TODO: Update the connected clients by removing the disconnected user
+            connected_clients_store_clone.remove_client(user.user_id);
         });
     }
 }
@@ -133,39 +130,6 @@ async fn handle_connection(
             else => break,
         }
     }
-
-    Ok(())
-}
-
-async fn authenticate_client(
-    reader: &mut FramedRead<OwnedReadHalf, LengthDelimitedCodec>,
-    writer: &mut FramedWrite<OwnedWriteHalf, LengthDelimitedCodec>,
-    identity_channel: mpsc::Sender<(Identity, mpsc::Sender<Msg>)>,
-    local_message_channel: mpsc::Sender<Msg>,
-) -> Result<()> {
-    // TODO: Needs a timeout
-    let client_identity = reader
-        .next()
-        .await
-        .context("Connection closed")?
-        .context("Did not receive user identity")?;
-
-    let decoded_identity = Identity::decode(client_identity)
-        .context("The received payload for client identity is invalid")?;
-
-    identity_channel
-        .send((decoded_identity, local_message_channel))
-        .await
-        .context("Cannot pass decoded identity to the identity channel")?;
-
-    let acknowledgement = IdentityAcknowledgement {
-        is_acknowledged: true,
-    };
-
-    writer
-        .send(acknowledgement.encode_to_vec().into())
-        .await
-        .context("Cannot send identity acknowledgement to client")?;
 
     Ok(())
 }
