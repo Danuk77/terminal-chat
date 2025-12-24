@@ -48,6 +48,7 @@ pub fn spawn_client_handler_task(
         if let Err(err) =
             connected_clients_store.add_new_client(user.user_id.clone(), local_message_sender)
         {
+            // TODO: Send the client an abort message
             eprintln!("{:?}", err);
             return;
         }
@@ -55,8 +56,9 @@ pub fn spawn_client_handler_task(
         let receiver_task = spawn_message_receiver_task(reader, global_message_tx);
         let sender_task = spawn_message_sender_task(writer, local_message_receiver);
 
-        receiver_task.await;
+        // TODO: How should the errors be handled here?
+        let _ = receiver_task.await;
         connected_clients_store.remove_client(user.user_id);
-        sender_task.await;
+        let _ = sender_task.abort();
     })
 }

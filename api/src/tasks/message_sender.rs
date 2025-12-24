@@ -17,7 +17,7 @@ use tokio_util::codec::{FramedWrite, LengthDelimitedCodec};
 ///
 ///# Returns
 ///Returns a join handle that can be used for awaiting on the task or cancel the task
-pub async fn spawn_message_sender_task(
+pub fn spawn_message_sender_task(
     mut writer: FramedWrite<OwnedWriteHalf, LengthDelimitedCodec>,
     mut local_message_receiver: Receiver<Msg>,
 ) -> JoinHandle<()> {

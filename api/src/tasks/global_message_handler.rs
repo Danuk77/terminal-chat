@@ -16,7 +16,7 @@ use crate::{
 /// clients
 /// * `connected_clients_store` - Shared store of connected clients
 /// * `message_repository` - A repository used for storing messages in the database
-pub async fn spawn_global_message_handler_task(
+pub fn spawn_global_message_handler_task(
     mut global_message_receiver: Receiver<Msg>,
     connected_clients_store: ConnectedClientsStore,
     message_repository: MessageRepository,
