@@ -15,6 +15,9 @@ mod messages {
 mod auth {
     include!(concat!(env!("OUT_DIR"), "/auth.rs"));
 }
+mod general {
+    include!(concat!(env!("OUT_DIR"), "/general.rs"));
+}
 
 mod app;
 mod authentication;
@@ -24,6 +27,7 @@ mod message_store;
 mod panes;
 mod parser;
 mod ui;
+mod tasks;
 
 use crate::app::App;
 use crate::event_handler::poll_events;

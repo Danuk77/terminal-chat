@@ -9,7 +9,6 @@ use tokio_util::codec::{FramedRead, FramedWrite, LengthDelimitedCodec};
 
 use crate::{
     auth::{AccessToken, AuthenticationStatus},
-    message_store::MessageStore,
     messages::Msg,
 };
 
@@ -20,9 +19,8 @@ pub struct Client {
 impl Client {
     pub async fn new(
         connection_address: String,
-        message_store: MessageStore,
         token: String,
-    ) -> Result<Client> {
+    ) -> Result<(Client, FramedRead<OwnedReadHalf, LengthDelimitedCodec>)> {
         let connection = TcpStream::connect(connection_address)
             .await
             .expect("Cannot connect to tcp stream");
@@ -31,20 +29,11 @@ impl Client {
         let mut writer = FramedWrite::new(write, LengthDelimitedCodec::new());
         let mut reader = FramedRead::new(read, LengthDelimitedCodec::new());
 
-        Client::authenticate_client(&mut writer, &mut reader, token).await?;
-
-        tokio::spawn(async move {
-            while let Some(Ok(new_message)) = reader.next().await {
-                if let Ok(decoded_new_message) = Msg::decode(new_message) {
-                    let _ = message_store.insert_new_message(decoded_new_message);
-                }
-            }
-        });
-
-        return Ok(Client { writer });
+        Client::verify_jwt_token_with_server(&mut writer, &mut reader, token).await?;
+        return Ok((Client { writer }, reader));
     }
 
-    async fn authenticate_client(
+    async fn verify_jwt_token_with_server(
         writer: &mut FramedWrite<OwnedWriteHalf, LengthDelimitedCodec>,
         reader: &mut FramedRead<OwnedReadHalf, LengthDelimitedCodec>,
         token: String,

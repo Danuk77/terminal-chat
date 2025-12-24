@@ -4,6 +4,7 @@ fn main() {
             &[
                 "../api/proto_schemas/message.proto",
                 "../api/proto_schemas/auth.proto",
+                "../api/proto_schemas/general.proto",
             ],
             &["../api/proto_schemas"],
         )

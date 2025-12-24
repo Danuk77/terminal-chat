@@ -1,6 +1,7 @@
 use clap::Parser;
 use std::result::Result::Ok;
 use std::sync::mpsc;
+use tokio::task::JoinHandle;
 
 use anyhow::{Context, Result};
 use ratatui::{Terminal, crossterm::event::KeyEvent, prelude::Backend, style::Style};
@@ -10,18 +11,20 @@ use uuid;
 use crate::authentication::authenticate_user;
 use crate::message_store::MessageStore;
 use crate::parser::Args;
+use crate::tasks::spawn_message_receiver_task;
 use crate::{
     client::Client, event_handler::handle_events, messages::Msg, panes::Pane, ui::render_chat_page,
 };
 use chrono;
 
 pub struct App<'a> {
-    pub selected_pane: Pane,
     insert_mode: bool,
+    user_id: String,
+    pub selected_pane: Pane,
     pub text_area: TextArea<'a>,
     pub messages: MessageStore,
     pub client: Client,
-    user_id: String,
+    pub message_receiver_task: JoinHandle<()>,
 }
 
 impl<'a> App<'a> {
@@ -29,12 +32,9 @@ impl<'a> App<'a> {
         let cli_arguments = Args::parse();
         let token = authenticate_user(cli_arguments.username, cli_arguments.password).await?;
         let message_store = MessageStore::new();
-        let client = Client::new(
-            "0.0.0.0:3456".to_string(),
-            message_store.clone(),
-            token.access_token.clone(),
-        )
-        .await?;
+        let (client, reader) =
+            Client::new("0.0.0.0:3456".to_string(), token.access_token.clone()).await?;
+        let message_receiver = spawn_message_receiver_task(reader, message_store.clone());
         Ok(App {
             selected_pane: Pane::USERS,
             insert_mode: false,
@@ -45,7 +45,8 @@ impl<'a> App<'a> {
             },
             messages: message_store,
             user_id: token.get_claims()?.claims.sub,
-            client,
+            client: client,
+            message_receiver_task: message_receiver,
         })
     }
 
@@ -99,6 +100,10 @@ impl<'a> App<'a> {
 
             // NOTE: True denotes an exit event
             if let Ok(true) = handle_events(&mut events_queue, self).await {
+                return Ok(());
+            }
+
+            if self.message_receiver_task.is_finished() {
                 return Ok(());
             }
         }

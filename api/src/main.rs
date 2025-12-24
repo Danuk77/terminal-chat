@@ -10,6 +10,9 @@ mod auth {
 mod user_details {
     include!(concat!(env!("OUT_DIR"), "/user_details.rs"));
 }
+mod general {
+    include!(concat!(env!("OUT_DIR"), "/general.rs"));
+}
 mod authentication;
 mod connected_clients_store;
 mod migrations;

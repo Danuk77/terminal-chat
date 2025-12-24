@@ -1,3 +1,5 @@
+use futures::SinkExt;
+use prost::Message;
 use tokio::{
     net::TcpStream,
     sync::mpsc::{self, Sender},
@@ -8,6 +10,7 @@ use tokio_util::codec::{FramedRead, FramedWrite, LengthDelimitedCodec};
 use crate::{
     authentication::client_authentication::authenticate_client,
     connected_clients_store::ConnectedClientsStore,
+    general::ServerRemoteDisconnect,
     messages::Msg,
     tasks::{spawn_message_receiver_task, spawn_message_sender_task},
 };
@@ -48,8 +51,13 @@ pub fn spawn_client_handler_task(
         if let Err(err) =
             connected_clients_store.add_new_client(user.user_id.clone(), local_message_sender)
         {
-            // TODO: Send the client an abort message
             eprintln!("{:?}", err);
+            let remote_diconnection_response = ServerRemoteDisconnect {
+                reason: err.to_string(),
+            };
+            let _ = writer
+                .send(remote_diconnection_response.encode_to_vec().into())
+                .await;
             return;
         }
 
