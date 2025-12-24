@@ -29,11 +29,10 @@ impl<'a> App<'a> {
         let cli_arguments = Args::parse();
         let token = authenticate_user(cli_arguments.username, cli_arguments.password).await?;
         let message_store = MessageStore::new();
-        let cloned_message_store = message_store.clone();
         let client = Client::new(
             "0.0.0.0:3456".to_string(),
-            cloned_message_store,
-            token.access_token,
+            message_store.clone(),
+            token.access_token.clone(),
         )
         .await?;
         Ok(App {
@@ -45,7 +44,7 @@ impl<'a> App<'a> {
                 text_area
             },
             messages: message_store,
-            user_id: "a".to_string(),
+            user_id: token.get_claims()?.claims.sub,
             client,
         })
     }

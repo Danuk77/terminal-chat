@@ -25,9 +25,9 @@ impl AccessToken {
 
 #[derive(Deserialize, Debug)]
 pub struct TokenClaims {
-    sub: String,
-    exp: usize,
-    preferred_username: String
+    pub sub: String,
+    pub exp: usize,
+    pub preferred_username: String
 }
 
 pub async fn authenticate_user(username: String, password: String) -> Result<AccessToken> {

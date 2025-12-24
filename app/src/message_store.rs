@@ -65,7 +65,6 @@ impl MessageStore {
 
         let mut statement =
             connection.prepare("SELECT * FROM messages where sender_id=? or receiver_id=?")?;
-        // NOTE: This is a monstrosity
         let messages = statement
             .query_map(params![user_id, user_id], |message| {
                 Ok(Msg {
