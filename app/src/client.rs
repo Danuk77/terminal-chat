@@ -9,7 +9,7 @@ use tokio_util::codec::{FramedRead, FramedWrite, LengthDelimitedCodec};
 
 use crate::{
     auth::{AccessToken, AuthenticationStatus},
-    messages::Msg,
+    messages::Msg
 };
 
 pub struct Client {

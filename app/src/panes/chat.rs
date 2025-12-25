@@ -82,7 +82,7 @@ fn render_insert_message_box(app: &mut App, area: Rect, frame: &mut Frame) {
     frame.render_widget(&app.text_area, insert_box_layout);
 }
 
-pub async fn handle_events(event: KeyEvent, app: &mut App<'_>) {
+pub async fn handle_user_input(event: KeyEvent, app: &mut App<'_>) {
     match app.get_insert_mode() {
         true => {
             if event.code == KeyCode::Esc {

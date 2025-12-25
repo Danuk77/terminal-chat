@@ -1,7 +1,5 @@
 use std::error::Error;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, mpsc};
-use std::thread;
+use std::sync::atomic::Ordering;
 
 mod messages {
     include!(concat!(env!("OUT_DIR"), "/message.rs"));
@@ -12,33 +10,32 @@ mod auth {
 mod general {
     include!(concat!(env!("OUT_DIR"), "/general.rs"));
 }
+mod user_details {
+    include!(concat!(env!("OUT_DIR"), "/user_details.rs"));
+}
+mod events {
+    include!(concat!(env!("OUT_DIR"), "/events.rs"));
+}
 
 mod app;
 mod authentication;
 mod client;
-mod event_handler;
+mod event_handlers;
 mod message_store;
 mod panes;
 mod parser;
 mod tasks;
 mod terminal;
 mod ui;
+mod user_input_handler;
 
 use crate::app::App;
-use crate::event_handler::spawn_input_thread;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let mut terminal = terminal::setup_terminal()?;
     let mut app = App::new().await?;
-
-    let ((input_thread_close_flag, input_thread), input_receiver) = spawn_input_thread()?;
-    app.run(&mut terminal, input_receiver).await?;
-
-    input_thread_close_flag.store(true, Ordering::Relaxed);
-    input_thread.join().unwrap();
-
+    app.run(&mut terminal).await?;
     terminal::restore_terminal(terminal)?;
-
     Ok(())
 }

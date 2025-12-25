@@ -24,4 +24,20 @@ impl UserRepository {
             user_name: user.username,
         })
     }
+
+    pub async fn list_all_users(&self) -> Result<Vec<Identity>> {
+        let users_record = sqlx::query!("SELECT * from users")
+            .fetch_all(&self.connection_pool)
+            .await?;
+
+        let users: Vec<Identity> = users_record
+            .into_iter()
+            .map(|user| Identity {
+                user_name: user.username,
+                user_id: user.user_id,
+            })
+            .collect();
+
+        Ok(users)
+    }
 }

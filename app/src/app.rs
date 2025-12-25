@@ -1,7 +1,10 @@
 use clap::Parser;
 use std::result::Result::Ok;
-use std::sync::mpsc;
-use tokio::task::JoinHandle;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
+use std::thread;
+use tokio::task;
 
 use anyhow::{Context, Result};
 use ratatui::{Terminal, crossterm::event::KeyEvent, prelude::Backend, style::Style};
@@ -11,9 +14,11 @@ use uuid;
 use crate::authentication::authenticate_user;
 use crate::message_store::MessageStore;
 use crate::parser::Args;
-use crate::tasks::spawn_message_receiver_task;
+use crate::tasks::{spawn_event_manager, spawn_message_handler, spawn_server_listener_task};
+use crate::user_input_handler::spawn_input_thread;
 use crate::{
-    client::Client, event_handler::handle_events, messages::Msg, panes::Pane, ui::render_chat_page,
+    client::Client, messages::Msg, panes::Pane, ui::render_chat_page,
+    user_input_handler::handle_user_input,
 };
 use chrono;
 
@@ -24,7 +29,14 @@ pub struct App<'a> {
     pub text_area: TextArea<'a>,
     pub messages: MessageStore,
     pub client: Client,
-    pub message_receiver_task: JoinHandle<()>,
+
+    pub server_listener: task::JoinHandle<()>,
+    pub message_handler: task::JoinHandle<()>,
+    pub event_manager: task::JoinHandle<()>,
+
+    pub input_thread: Option<thread::JoinHandle<()>>,
+    pub input_receiver: Receiver<KeyEvent>,
+    pub input_thread_close_flag: Arc<AtomicBool>,
 }
 
 impl<'a> App<'a> {
@@ -33,8 +45,15 @@ impl<'a> App<'a> {
         let token = authenticate_user(cli_arguments.username, cli_arguments.password).await?;
         let message_store = MessageStore::new();
         let (client, reader) =
-            Client::new("0.0.0.0:3456".to_string(), token.access_token.clone()).await?;
-        let message_receiver = spawn_message_receiver_task(reader, message_store.clone());
+            Client::new(cli_arguments.server_address, token.access_token.clone()).await?;
+
+        let ((input_thread_close_flag, input_thread), input_receiver) = spawn_input_thread()?;
+        let (server_listener, message_receiver, event_receiver) =
+            spawn_server_listener_task(reader);
+        let message_handler = spawn_message_handler(message_receiver, message_store.clone());
+        let event_manager = spawn_event_manager(event_receiver);
+
+        // TODO: Break this down into smaller components
         Ok(App {
             selected_pane: Pane::USERS,
             insert_mode: false,
@@ -46,7 +65,12 @@ impl<'a> App<'a> {
             messages: message_store,
             user_id: token.get_claims()?.claims.sub,
             client: client,
-            message_receiver_task: message_receiver,
+            server_listener: server_listener,
+            message_handler: message_handler,
+            event_manager: event_manager,
+            input_thread: Some(input_thread),
+            input_receiver: input_receiver,
+            input_thread_close_flag: input_thread_close_flag,
         })
     }
 
@@ -91,7 +115,6 @@ impl<'a> App<'a> {
     pub async fn run<B: Backend>(
         self: &mut Self,
         terminal: &mut Terminal<B>,
-        mut events_queue: mpsc::Receiver<KeyEvent>,
     ) -> Result<(), String> {
         loop {
             terminal
@@ -99,13 +122,25 @@ impl<'a> App<'a> {
                 .map_err(|e| e.to_string())?;
 
             // NOTE: True denotes an exit event
-            if let Ok(true) = handle_events(&mut events_queue, self).await {
-                return Ok(());
+            if let Ok(true) = handle_user_input(self).await {
+                break;
             }
 
-            if self.message_receiver_task.is_finished() {
-                return Ok(());
+            // NOTE: This happens when the server issues a remote connection close message
+            if self.event_manager.is_finished() {
+                break;
             }
         }
+
+        self.close();
+        Ok(())
+    }
+
+    fn close(&mut self) {
+        self.input_thread_close_flag.store(true, Ordering::Relaxed);
+        self.input_thread.take().unwrap().join().unwrap();
+        self.server_listener.abort();
+        self.message_handler.abort();
+        self.event_manager.abort();
     }
 }

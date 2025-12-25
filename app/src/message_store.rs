@@ -57,6 +57,7 @@ impl MessageStore {
         Ok(())
     }
 
+    // TODO: We probably should have a local cache instead of reading straight from the db
     pub fn get_messages_for_user(&self, user_id: String) -> Result<Vec<Msg>> {
         let connection = self
             .store

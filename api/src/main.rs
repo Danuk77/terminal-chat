@@ -41,9 +41,10 @@ async fn main() {
 
     let user_repository = UserRepository::new(connection_pool.clone());
     let messages_repository = MessageRepository::new(connection_pool.clone());
+
     let connected_clients_store = ConnectedClientsStore::new();
     let (global_messages_tx, global_messages_rx) = mpsc::channel::<Msg>(100);
-    let global_message_handler = spawn_global_message_handler_task(
+    let _ = spawn_global_message_handler_task(
         global_messages_rx,
         connected_clients_store.clone(),
         messages_repository,

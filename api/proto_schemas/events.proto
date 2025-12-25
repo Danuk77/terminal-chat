@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package events;
+
+import "user_details.proto";
+import "general.proto";
+
+message event {
+  oneof event{
+    user_details.users users = 1; 
+    general.server_remote_disconnect server_disconnect = 2;
+    user_details.identity_request_error identity_request_error = 3;
+  }
+}
