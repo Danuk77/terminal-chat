@@ -2,21 +2,9 @@ syntax = "proto3";
 
 package user_details;
 
-message user_details_requet{
-  string user_id = 1;
-}
-
 message identity {
   string user_id = 1;
   string user_name = 2;
-}
-
-message identity_request_error{
-  int32 error_code = 1;
-  string error_message = 2;
-}
-
-message users_request {
 }
 
 message users {

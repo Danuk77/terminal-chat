@@ -1,7 +1,7 @@
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
-use crate::{message_store::MessageStore, messages::Msg};
+use crate::{messages::Msg, stores::message_store::MessageStore};
 
 /// Spawns a message handler task that receives new messages from other users and stores them in
 /// a MessageStore

@@ -1,7 +1,11 @@
-use futures::SinkExt;
+use anyhow::{Context, Result};
+use futures::{SinkExt, StreamExt};
 use prost::Message;
 use tokio::{
-    net::TcpStream,
+    net::{
+        TcpStream,
+        tcp::{OwnedReadHalf, OwnedWriteHalf},
+    },
     sync::mpsc::{self, Sender},
     task::JoinHandle,
 };
@@ -12,7 +16,10 @@ use crate::{
     connected_clients_store::ConnectedClientsStore,
     general::ServerRemoteDisconnect,
     messages::Msg,
+    repositories::UserRepository,
+    server_requests::UsersRequest,
     tasks::{spawn_message_receiver_task, spawn_message_sender_task},
+    user_details::Users,
 };
 
 /// Spawns a task that authenticates a client, registers it, and handles
@@ -31,6 +38,7 @@ pub fn spawn_client_handler_task(
     stream: TcpStream,
     connected_clients_store: ConnectedClientsStore,
     global_message_tx: Sender<Msg>,
+    user_repository: UserRepository,
 ) -> JoinHandle<()> {
     tokio::spawn(async move {
         let (read, write) = stream.into_split();
@@ -48,20 +56,20 @@ pub fn spawn_client_handler_task(
             }
         };
 
-        if let Err(err) =
-            connected_clients_store.add_new_client(user.user_id.clone(), local_message_sender)
-        {
-            eprintln!("{:?}", err);
-            let remote_diconnection_response = ServerRemoteDisconnect {
-                reason: err.to_string(),
-            };
-            let _ = writer
-                .send(remote_diconnection_response.encode_to_vec().into())
-                .await;
+        if let Err(error) = handle_users_request(&mut reader, &mut writer, user_repository).await {
+            send_disconnection_signal_to_client(error, &mut writer).await;
             return;
         }
 
         let receiver_task = spawn_message_receiver_task(reader, global_message_tx);
+
+        if let Err(err) =
+            connected_clients_store.add_new_client(user.user_id.clone(), local_message_sender)
+        {
+            send_disconnection_signal_to_client(err, &mut writer).await;
+            return;
+        }
+
         let sender_task = spawn_message_sender_task(writer, local_message_receiver);
 
         // TODO: How should the errors be handled here?
@@ -69,4 +77,35 @@ pub fn spawn_client_handler_task(
         connected_clients_store.remove_client(user.user_id);
         let _ = sender_task.abort();
     })
+}
+
+async fn send_disconnection_signal_to_client(
+    disconnection_error: anyhow::Error,
+    writer: &mut FramedWrite<OwnedWriteHalf, LengthDelimitedCodec>,
+) {
+    eprintln!("{:?}", disconnection_error);
+    let remote_diconnection_response = ServerRemoteDisconnect {
+        reason: disconnection_error.to_string(),
+    };
+    let _ = writer
+        .send(remote_diconnection_response.encode_to_vec().into())
+        .await;
+}
+
+async fn handle_users_request(
+    reader: &mut FramedRead<OwnedReadHalf, LengthDelimitedCodec>,
+    writer: &mut FramedWrite<OwnedWriteHalf, LengthDelimitedCodec>,
+    user_repository: UserRepository,
+) -> Result<()> {
+    let users_request = reader
+        .next()
+        .await
+        .context("Did not receive users request from client")??;
+    UsersRequest::decode(users_request)?;
+
+    let users = Users {
+        users: user_repository.list_all_users().await?,
+    };
+    writer.send(users.encode_to_vec().into()).await?;
+    Ok(())
 }

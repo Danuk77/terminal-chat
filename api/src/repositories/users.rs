@@ -3,6 +3,7 @@ use sqlx::{Pool, Postgres};
 
 use crate::user_details::Identity;
 
+#[derive(Clone)]
 pub struct UserRepository {
     connection_pool: Pool<Postgres>,
 }

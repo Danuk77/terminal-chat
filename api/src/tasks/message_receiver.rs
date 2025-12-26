@@ -25,7 +25,6 @@ pub fn spawn_message_receiver_task(
         while let Some(Ok(encoded_message)) = reader.next().await {
             match Msg::decode(encoded_message) {
                 Ok(new_message) => {
-                    // TODO: Do we need to acknowledge the frontend that the message was received?
                     if let Err(error) = global_message_transmission_channel.send(new_message).await
                     {
                         eprintln!("{:?}", error);

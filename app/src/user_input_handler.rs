@@ -10,7 +10,7 @@ use std::time::Duration;
 use crate::app::App;
 use crate::panes;
 
-pub fn spawn_input_thread() -> Result<((Arc<AtomicBool>, JoinHandle<()>), Receiver<KeyEvent>)> {
+pub fn spawn_input_thread() -> Result<(Arc<AtomicBool>, JoinHandle<()>, Receiver<KeyEvent>)> {
     let (input_transmitter, input_receiver) = mpsc::channel();
     let should_ui_thread_close = Arc::new(AtomicBool::new(false));
     let should_ui_thread_close_clone = should_ui_thread_close.clone();
@@ -27,12 +27,10 @@ pub fn spawn_input_thread() -> Result<((Arc<AtomicBool>, JoinHandle<()>), Receiv
         }
     });
 
-    Ok(((should_ui_thread_close, input_thread), input_receiver))
+    Ok((should_ui_thread_close, input_thread, input_receiver))
 }
 
-pub async fn handle_user_input(
-    app: &mut App<'_>,
-) -> Result<bool, String> {
+pub async fn handle_user_input(app: &mut App<'_>) -> Result<bool, String> {
     match app.input_receiver.try_recv() {
         Ok(input) => handle_input(input, app).await,
         Err(mpsc::TryRecvError::Empty) => Ok(false),

@@ -1,19 +1,25 @@
 use clap::Parser;
+use futures::StreamExt;
 use std::result::Result::Ok;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 use std::thread;
+use tokio::net::tcp::OwnedReadHalf;
 use tokio::task;
+use tokio_util::codec::{FramedRead, LengthDelimitedCodec};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use ratatui::{Terminal, crossterm::event::KeyEvent, prelude::Backend, style::Style};
 use tui_textarea::TextArea;
 use uuid;
 
 use crate::authentication::authenticate_user;
-use crate::message_store::MessageStore;
+use crate::connection_pool::create_connection_pool;
+use crate::migrations::run_migrations;
 use crate::parser::Args;
+use crate::stores::message_store::MessageStore;
+use crate::stores::users_store::UsersStore;
 use crate::tasks::{spawn_event_manager, spawn_message_handler, spawn_server_listener_task};
 use crate::user_input_handler::spawn_input_thread;
 use crate::{
@@ -27,8 +33,10 @@ pub struct App<'a> {
     user_id: String,
     pub selected_pane: Pane,
     pub text_area: TextArea<'a>,
-    pub messages: MessageStore,
     pub client: Client,
+
+    pub messages: MessageStore,
+    pub users_store: UsersStore,
 
     pub server_listener: task::JoinHandle<()>,
     pub message_handler: task::JoinHandle<()>,
@@ -43,35 +51,61 @@ impl<'a> App<'a> {
     pub async fn new() -> Result<App<'a>> {
         let cli_arguments = Args::parse();
         let token = authenticate_user(cli_arguments.username, cli_arguments.password).await?;
-        let message_store = MessageStore::new();
-        let (client, reader) =
-            Client::new(cli_arguments.server_address, token.access_token.clone()).await?;
+        let user_id = token.get_claims()?.claims.sub;
 
-        let ((input_thread_close_flag, input_thread), input_receiver) = spawn_input_thread()?;
+        run_migrations()?;
+        let connection_pool = create_connection_pool();
+
+        let (input_close_flag, input_thread, input_receiver) = spawn_input_thread()?;
+
+        let (mut client, mut reader) =
+            Client::new(cli_arguments.server_address, token.access_token).await?;
+
+        let users_store = Self::load_initial_users(&mut client, &mut reader).await?;
+        println!("{:?}", users_store.get_all_users());
+
         let (server_listener, message_receiver, event_receiver) =
             spawn_server_listener_task(reader);
-        let message_handler = spawn_message_handler(message_receiver, message_store.clone());
-        let event_manager = spawn_event_manager(event_receiver);
 
-        // TODO: Break this down into smaller components
+        let message_store = MessageStore::new(connection_pool);
+        let message_handler = spawn_message_handler(message_receiver, message_store.clone());
+        let event_manager = spawn_event_manager(event_receiver, users_store.clone());
+
         Ok(App {
             selected_pane: Pane::USERS,
             insert_mode: false,
-            text_area: {
-                let mut text_area = TextArea::default();
-                text_area.set_cursor_line_style(Style::default());
-                text_area
-            },
+            text_area: Self::create_text_area(),
             messages: message_store,
-            user_id: token.get_claims()?.claims.sub,
-            client: client,
-            server_listener: server_listener,
-            message_handler: message_handler,
-            event_manager: event_manager,
+            user_id,
+            client,
+            server_listener,
+            message_handler,
+            event_manager,
             input_thread: Some(input_thread),
-            input_receiver: input_receiver,
-            input_thread_close_flag: input_thread_close_flag,
+            input_receiver,
+            input_thread_close_flag: input_close_flag,
+            users_store,
         })
+    }
+
+    async fn load_initial_users(
+        client: &mut Client,
+        reader: &mut FramedRead<OwnedReadHalf, LengthDelimitedCodec>,
+    ) -> Result<UsersStore> {
+        client.request_users().await?;
+
+        let users_data = reader
+            .next()
+            .await
+            .ok_or_else(|| anyhow!("Connection closed before receiving users"))??;
+
+        UsersStore::new(users_data)
+    }
+
+    fn create_text_area() -> TextArea<'a> {
+        let mut text_area = TextArea::default();
+        text_area.set_cursor_line_style(Style::default());
+        text_area
     }
 
     pub fn get_user_id(self: &Self) -> String {
@@ -138,7 +172,11 @@ impl<'a> App<'a> {
 
     fn close(&mut self) {
         self.input_thread_close_flag.store(true, Ordering::Relaxed);
-        self.input_thread.take().unwrap().join().unwrap();
+        self.input_thread
+            .take()
+            .expect("The input thread is already dropped. This should not happen")
+            .join()
+            .expect("Cannot join the input thread");
         self.server_listener.abort();
         self.message_handler.abort();
         self.event_manager.abort();

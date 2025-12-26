@@ -9,7 +9,8 @@ use tokio_util::codec::{FramedRead, FramedWrite, LengthDelimitedCodec};
 
 use crate::{
     auth::{AccessToken, AuthenticationStatus},
-    messages::Msg
+    messages::Msg,
+    server_requests::UsersRequest
 };
 
 pub struct Client {
@@ -54,6 +55,13 @@ impl Client {
             return Err(anyhow!("Client authentication failed"));
         }
 
+        Ok(())
+    }
+
+    pub async fn request_users(&mut self) -> Result<()> {
+        self.writer
+            .send(UsersRequest {}.encode_to_vec().into())
+            .await?;
         Ok(())
     }
 

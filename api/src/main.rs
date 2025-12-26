@@ -13,6 +13,9 @@ mod user_details {
 mod general {
     include!(concat!(env!("OUT_DIR"), "/general.rs"));
 }
+mod server_requests {
+    include!(concat!(env!("OUT_DIR"), "/server_requests.rs"));
+}
 mod authentication;
 mod connected_clients_store;
 mod migrations;
@@ -60,6 +63,7 @@ async fn main() {
             stream,
             connected_clients_store.clone(),
             global_messages_tx.clone(),
+            user_repository.clone()
         );
     }
 }

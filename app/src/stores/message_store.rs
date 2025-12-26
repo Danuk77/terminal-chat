@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
-use rusqlite::{Connection, params};
+use rusqlite::params;
 
 use crate::messages::Msg;
 
@@ -16,23 +16,10 @@ pub struct MessageStore {
 }
 
 impl MessageStore {
-    pub fn new() -> MessageStore {
-        MessageStore::run_migrations().unwrap();
-        let connection_pool = MessageStore::create_connection_pool();
+    pub fn new(connection_pool: Pool<SqliteConnectionManager>) -> MessageStore {
         MessageStore {
             store: connection_pool,
         }
-    }
-
-    fn run_migrations() -> Result<()> {
-        let mut connection = Connection::open("db/db.db")?;
-        embedded::migrations::runner().run(&mut connection)?;
-        Ok(())
-    }
-
-    fn create_connection_pool() -> Pool<SqliteConnectionManager> {
-        let connection_manager = SqliteConnectionManager::file("db/db.db");
-        r2d2::Pool::new(connection_manager).expect("Could not create a database connection pool")
     }
 
     pub fn insert_new_message(&self, new_message: Msg) -> Result<()> {

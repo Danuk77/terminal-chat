@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package server_requests;
+
+message users_request {}
+
+message request {
+  oneof payload{
+    users_request request = 1;
+  }
+}
+
