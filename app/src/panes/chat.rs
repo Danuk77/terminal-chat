@@ -12,22 +12,28 @@ const INSERT_BOX_X_PERCENTAGE: u16 = 50;
 const INSERT_BOX_Y_PERCENTAGE: u16 = 10;
 
 pub fn render(frame: &mut Frame, app: &mut App, area: Rect) {
-    let mut border_color = Color::White;
-    if let true = matches!(app.selected_pane, Pane::CHAT) {
-        border_color = Color::Green;
-    }
+    let is_chat_selected = matches!(app.selected_pane, Pane::CHAT);
+    let border_color = if is_chat_selected {
+        Color::Green
+    } else {
+        Color::White
+    };
 
-    // TODO: We need to render saying failed to load messages
-    let messages_with_user = app
-        .get_messages_for_user(app.get_user_id())
-        .unwrap_or([].to_vec());
+    let current_user = app.get_currently_chatting_user();
 
-    let messages_to_render: Vec<ListItem> = messages_with_user
-        .iter()
-        .map(|message| format_message(message.clone(), &app))
+    let messages = current_user
+        .clone()
+        .map(|user| app.get_messages_for_user(user.user_id).unwrap_or_default())
+        .unwrap_or_default();
+
+    let username = current_user.map(|u| u.user_name).unwrap_or_default();
+
+    let items: Vec<ListItem> = messages
+        .into_iter()
+        .map(|msg| format_message(&msg, &username, app))
         .collect();
 
-    let chat = List::new(messages_to_render).block(
+    let chat = List::new(items).block(
         Block::new()
             .borders(Borders::ALL)
             .border_type(ratatui::widgets::BorderType::Rounded)
@@ -42,19 +48,18 @@ pub fn render(frame: &mut Frame, app: &mut App, area: Rect) {
     }
 }
 
-fn format_message(message: Msg, app: &App) -> ListItem<'static> {
-    let mut text_color = Color::Magenta;
-    let mut sender_name = message.sender_id.to_string();
-    if app.get_user_id() == message.sender_id {
-        text_color = Color::Cyan;
-        sender_name = "you".to_string();
-    }
+fn format_message(message: &Msg, username: &str, app: &App) -> ListItem<'static> {
+    let (color, sender) = if app.get_user_id() == message.sender_id {
+        (Color::Cyan, "you")
+    } else {
+        (Color::Magenta, username)
+    };
 
     ListItem::from(format!(
         "{} ({}): {}",
-        sender_name, message.timestamp, message.content
+        sender, message.timestamp, message.content
     ))
-    .style(text_color)
+    .style(color)
 }
 
 fn render_insert_message_box(app: &mut App, area: Rect, frame: &mut Frame) {

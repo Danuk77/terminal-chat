@@ -17,6 +17,7 @@ use crate::stores::users_store::UsersStore;
 /// # Returns
 /// A tuple containing:
 /// - A [`JoinHandle`] for the spawned listener task.
+/// TODO: Needs fixing
 pub fn spawn_event_manager(
     mut event_receiver: Receiver<BytesMut>,
     mut users_store: UsersStore,

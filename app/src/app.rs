@@ -1,5 +1,6 @@
 use clap::Parser;
 use futures::StreamExt;
+use prost::Message;
 use std::result::Result::Ok;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,6 +22,7 @@ use crate::parser::Args;
 use crate::stores::message_store::MessageStore;
 use crate::stores::users_store::UsersStore;
 use crate::tasks::{spawn_event_manager, spawn_message_handler, spawn_server_listener_task};
+use crate::user_details::{Identity, Users};
 use crate::user_input_handler::spawn_input_thread;
 use crate::{
     client::Client, messages::Msg, panes::Pane, ui::render_chat_page,
@@ -31,6 +33,7 @@ use chrono;
 pub struct App<'a> {
     insert_mode: bool,
     user_id: String,
+    currently_chatting_user: Option<Identity>,
     pub selected_pane: Pane,
     pub text_area: TextArea<'a>,
     pub client: Client,
@@ -61,8 +64,9 @@ impl<'a> App<'a> {
         let (mut client, mut reader) =
             Client::new(cli_arguments.server_address, token.access_token).await?;
 
-        let users_store = Self::load_initial_users(&mut client, &mut reader).await?;
-        println!("{:?}", users_store.get_all_users());
+        let users_store =
+            Self::load_initial_users(&mut client, &mut reader, user_id.clone()).await?;
+        let currently_chatting_user = users_store.get_all_users().first().cloned();
 
         let (server_listener, message_receiver, event_receiver) =
             spawn_server_listener_task(reader);
@@ -85,12 +89,14 @@ impl<'a> App<'a> {
             input_receiver,
             input_thread_close_flag: input_close_flag,
             users_store,
+            currently_chatting_user: currently_chatting_user,
         })
     }
 
     async fn load_initial_users(
         client: &mut Client,
         reader: &mut FramedRead<OwnedReadHalf, LengthDelimitedCodec>,
+        client_user_id: String,
     ) -> Result<UsersStore> {
         client.request_users().await?;
 
@@ -98,8 +104,15 @@ impl<'a> App<'a> {
             .next()
             .await
             .ok_or_else(|| anyhow!("Connection closed before receiving users"))??;
+        let users = Users::decode(users_data)?;
+        let users: Vec<Identity> = users
+            .users
+            .iter()
+            .filter(|user| user.user_id != client_user_id)
+            .cloned()
+            .collect();
 
-        UsersStore::new(users_data)
+        UsersStore::new(users)
     }
 
     fn create_text_area() -> TextArea<'a> {
@@ -122,6 +135,29 @@ impl<'a> App<'a> {
 
     pub fn get_messages_for_user(&self, user_id: String) -> Result<Vec<Msg>> {
         Ok(self.messages.get_messages_for_user(user_id)?)
+    }
+
+    pub fn get_currently_chatting_user(&self) -> Option<Identity> {
+        self.currently_chatting_user.clone()
+    }
+
+    pub fn select_next_user_chat(&mut self) -> Option<()> {
+        let next_user = self
+            .users_store
+            .get_next_user(self.currently_chatting_user.clone()?)
+            .clone()?;
+
+        self.currently_chatting_user = Some(next_user);
+        Some(())
+    }
+    pub fn select_previous_user_chat(&mut self) -> Option<()> {
+        let next_user = self
+            .users_store
+            .get_previous_user(self.currently_chatting_user.clone()?)
+            .clone()?;
+
+        self.currently_chatting_user = Some(next_user);
+        Some(())
     }
 
     pub async fn send_new_message(self: &mut Self) -> Result<()> {

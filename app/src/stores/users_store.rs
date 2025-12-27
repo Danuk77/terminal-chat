@@ -1,7 +1,6 @@
 use anyhow::Result;
-use prost::{Message, bytes::BytesMut};
 
-use crate::user_details::{Identity, Users};
+use crate::user_details::Identity;
 
 #[derive(Clone)]
 pub struct UsersStore {
@@ -9,8 +8,7 @@ pub struct UsersStore {
 }
 
 impl UsersStore {
-    pub fn new(users: BytesMut) -> Result<UsersStore> {
-        let users = Users::decode(users)?.users;
+    pub fn new(users: Vec<Identity>) -> Result<UsersStore> {
         Ok(UsersStore { store: users })
     }
 
@@ -20,5 +18,17 @@ impl UsersStore {
 
     pub fn set_users(&mut self, users: Vec<Identity>) {
         self.store = users;
+    }
+
+    pub fn get_next_user(&mut self, user: Identity) -> Option<Identity> {
+        let users = self.get_all_users();
+        let index_of_given_user = users.iter().position(|u| u.user_id == user.user_id)?;
+        Some(users.get(index_of_given_user + 1).cloned()?)
+    }
+
+    pub fn get_previous_user(&mut self, user: Identity) -> Option<Identity> {
+        let users = self.get_all_users();
+        let index_of_given_user = users.iter().position(|u| u.user_id == user.user_id)?;
+        Some(users.get(index_of_given_user - 1).cloned()?)
     }
 }
