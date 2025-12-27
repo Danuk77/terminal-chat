@@ -56,8 +56,9 @@ impl<'a> App<'a> {
         let token = authenticate_user(cli_arguments.username, cli_arguments.password).await?;
         let user_id = token.get_claims()?.claims.sub;
 
-        run_migrations()?;
-        let connection_pool = create_connection_pool();
+        let db_location = format!("db/{}", user_id.clone());
+        run_migrations(&db_location)?;
+        let connection_pool = create_connection_pool(&db_location);
 
         let (input_close_flag, input_thread, input_receiver) = spawn_input_thread()?;
 
@@ -161,11 +162,15 @@ impl<'a> App<'a> {
     }
 
     pub async fn send_new_message(self: &mut Self) -> Result<()> {
+        let currently_chatting_user = self
+            .currently_chatting_user
+            .clone()
+            .context("No user selected for chat")?;
         let new_message = self.text_area.lines().join(" ");
         let parsed_new_message = Msg {
             message_id: uuid::Uuid::new_v4().to_string(),
             sender_id: self.user_id.to_string(),
-            receiver_id: "2".to_string(),
+            receiver_id: currently_chatting_user.user_id,
             content: new_message,
             timestamp: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
         };

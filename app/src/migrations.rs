@@ -6,8 +6,8 @@ mod embedded {
     embed_migrations!("db/migrations");
 }
 
-pub fn run_migrations() -> Result<()> {
-    let mut connection = Connection::open("db/db.db")?;
+pub fn run_migrations(db_path: &str) -> Result<()> {
+    let mut connection = Connection::open(db_path)?;
     embedded::migrations::runner().run(&mut connection)?;
     Ok(())
 }
