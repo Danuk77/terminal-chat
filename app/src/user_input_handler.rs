@@ -1,4 +1,3 @@
-use crate::panes::Pane;
 use anyhow::Result;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,7 +7,6 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use crate::app::App;
-use crate::panes;
 
 pub fn spawn_input_thread() -> Result<(Arc<AtomicBool>, JoinHandle<()>, Receiver<KeyEvent>)> {
     let (input_transmitter, input_receiver) = mpsc::channel();
@@ -39,20 +37,35 @@ pub async fn handle_user_input(app: &mut App<'_>) -> Result<bool, String> {
 }
 
 async fn handle_input(input: KeyEvent, app: &mut App<'_>) -> Result<bool, String> {
-    if !app.get_insert_mode() && input.code == KeyCode::Char('q') {
-        return Ok(true);
+    match app.get_insert_mode() {
+        true => match input.code {
+            KeyCode::Esc => {
+                app.toggle_insert_mode();
+            }
+            KeyCode::Enter => {
+                if let Err(e) = app.send_new_message().await {
+                    eprintln!("{e:?}");
+                }
+                app.toggle_insert_mode();
+            }
+            _ => {
+                app.text_area.input(input);
+            }
+        },
+        false => match input.code {
+            KeyCode::Char('q') => return Ok(true),
+            KeyCode::Char('i') => {
+                app.toggle_insert_mode();
+            }
+            KeyCode::Tab => {
+                app.select_next_user_chat();
+            }
+            KeyCode::BackTab => {
+                app.select_previous_user_chat();
+            }
+            _ => {}
+        },
     }
 
-    match app.selected_pane {
-        Pane::CHAT => {
-            panes::chat::handle_user_input(input, app).await;
-        }
-        Pane::USERS => {
-            panes::users::handle_user_input(input, app).await;
-        }
-        Pane::SETTINGS => {
-            panes::settings::handle_user_input(input, app).await;
-        }
-    }
     Ok(false)
 }

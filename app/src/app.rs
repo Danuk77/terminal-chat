@@ -25,7 +25,7 @@ use crate::tasks::{spawn_event_manager, spawn_message_handler, spawn_server_list
 use crate::user_details::{Identity, Users};
 use crate::user_input_handler::spawn_input_thread;
 use crate::{
-    client::Client, messages::Msg, panes::Pane, ui::render_chat_page,
+    client::Client, messages::Msg, ui::render_chat_page,
     user_input_handler::handle_user_input,
 };
 use chrono;
@@ -34,7 +34,6 @@ pub struct App<'a> {
     insert_mode: bool,
     user_id: String,
     currently_chatting_user: Option<Identity>,
-    pub selected_pane: Pane,
     pub text_area: TextArea<'a>,
     pub client: Client,
 
@@ -77,7 +76,6 @@ impl<'a> App<'a> {
         let event_manager = spawn_event_manager(event_receiver, users_store.clone());
 
         Ok(App {
-            selected_pane: Pane::USERS,
             insert_mode: false,
             text_area: Self::create_text_area(),
             messages: message_store,

@@ -1,19 +1,13 @@
 use ratatui::{
     Frame,
-    crossterm::event::{KeyCode, KeyEvent},
     layout::Rect,
     style::{Color, Style},
     widgets::{Block, Borders, List, ListItem},
 };
 
-use crate::panes::Pane;
 use crate::{app::App, user_details::Identity};
 
 pub fn render(frame: &mut Frame, app: &App, area: Rect) {
-    let mut border_color = Color::White;
-    if let true = matches!(app.selected_pane, Pane::USERS) {
-        border_color = Color::Green;
-    }
     let users: Vec<ListItem> = app
         .users_store
         .get_all_users()
@@ -27,7 +21,7 @@ pub fn render(frame: &mut Frame, app: &App, area: Rect) {
             Block::new()
                 .borders(Borders::ALL)
                 .border_type(ratatui::widgets::BorderType::Rounded)
-                .border_style(Style::default().fg(border_color))
+                .border_style(Style::default().fg(Color::Green))
                 .title("Groups and users"),
         ),
         area,
@@ -46,22 +40,4 @@ fn format_user(user: Identity, app: &App) -> ListItem<'static> {
     }
 
     ListItem::new(user.user_name.clone()).style(style)
-}
-
-pub async fn handle_user_input(event: KeyEvent, app: &mut App<'_>) {
-    match event.code {
-        KeyCode::Char('l') => {
-            app.selected_pane = Pane::CHAT;
-        }
-        KeyCode::Char('j') => {
-            app.selected_pane = Pane::SETTINGS;
-        }
-        KeyCode::Tab => {
-            app.select_next_user_chat();
-        }
-        KeyCode::BackTab => {
-            app.select_previous_user_chat();
-        }
-        _ => {}
-    }
 }
