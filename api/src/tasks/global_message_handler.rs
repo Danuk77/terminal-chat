@@ -23,17 +23,19 @@ pub fn spawn_global_message_handler_task(
 ) {
     tokio::spawn(async move {
         while let Some(message) = global_message_receiver.recv().await {
-            if let Err(error) = message_repository.store_message(message.clone()).await {
-                eprintln!("{:?}", error);
+            if let Err(err) = message_repository.store_message(message.clone()).await {
+                eprintln!("failed to store message: {:?}", err);
                 continue;
             }
 
-            if let Some(channel) =
-                connected_clients_store.get_message_queue_for_connected_client(&message.receiver_id)
-            {
-                if let Err(error) = (*channel).send(message).await {
-                    eprintln!("{:?}", error);
-                }
+            let Some(channel) = connected_clients_store
+                .get_message_queue_for_connected_client(&message.receiver_id)
+            else {
+                continue;
+            };
+
+            if let Err(err) = channel.send(message).await {
+                eprintln!("failed to send message: {:?}", err);
             }
         }
     });

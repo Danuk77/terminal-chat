@@ -5,11 +5,6 @@ use rusqlite::params;
 
 use crate::messages::Msg;
 
-mod embedded {
-    use refinery::embed_migrations;
-    embed_migrations!("db/migrations");
-}
-
 #[derive(Clone)]
 pub struct MessageStore {
     pub store: Pool<SqliteConnectionManager>,
