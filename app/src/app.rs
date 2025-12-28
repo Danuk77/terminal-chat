@@ -13,7 +13,6 @@ use tokio_util::codec::{FramedRead, LengthDelimitedCodec};
 use anyhow::{Context, Result, anyhow};
 use ratatui::{Terminal, crossterm::event::KeyEvent, prelude::Backend, style::Style};
 use tui_textarea::TextArea;
-use uuid;
 
 use crate::authentication::authenticate_user;
 use crate::connection_pool::create_connection_pool;
@@ -163,7 +162,6 @@ impl<'a> App<'a> {
             .context("No user selected for chat")?;
         let new_message = self.text_area.lines().join(" ");
         let parsed_new_message = Msg {
-            message_id: uuid::Uuid::new_v4().to_string(),
             sender_id: self.user_id.to_string(),
             receiver_id: currently_chatting_user.user_id,
             content: new_message,

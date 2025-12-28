@@ -25,10 +25,9 @@ impl MessageStore {
 
         connection.execute(
             "INSERT INTO messages 
-            (message_id, sender_id, receiver_id, content, timestamp) 
-            VALUES (?, ?, ?, ?, ?)",
+            (sender_id, receiver_id, content, timestamp) 
+            VALUES (?, ?, ?, ?)",
             params![
-                &new_message.message_id,
                 &new_message.sender_id,
                 &new_message.receiver_id,
                 &new_message.content,
@@ -51,7 +50,6 @@ impl MessageStore {
         let messages = statement
             .query_map(params![user_id, user_id], |message| {
                 Ok(Msg {
-                    message_id: message.get(0)?,
                     sender_id: message.get(1)?,
                     receiver_id: message.get(2)?,
                     content: message.get(3)?,

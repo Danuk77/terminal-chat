@@ -3,9 +3,8 @@ syntax = "proto3";
 package message;
 
 message msg {
-  string message_id = 1;
-  string sender_id = 2;
-  string receiver_id = 3;
-  string content = 4;
-  string timestamp = 5;
+  string sender_id = 1;
+  string receiver_id = 2;
+  string content = 3;
+  string timestamp = 4;
 }

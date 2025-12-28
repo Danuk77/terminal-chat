@@ -19,10 +19,9 @@ impl MessageRepository {
         let mut transaction = self.connection_pool.begin().await?;
         sqlx::query!(
             "INSERT INTO messages 
-            (message_id, sender_id, receiver_id, content, timestamp) 
+            (sender_id, receiver_id, content, timestamp) 
             VALUES 
-            ($1, $2, $3, $4, $5)",
-            message.message_id,
+            ($1, $2, $3, $4)",
             message.sender_id,
             message.receiver_id,
             message.content,
